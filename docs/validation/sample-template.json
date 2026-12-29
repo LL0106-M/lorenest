@@ -1,0 +1,11 @@
+{
+  "samples": [
+    { "sampleId": "demo-wechat", "platform": "wechat", "provenance": "synthetic", "html": "<title>合成文章</title><article><p>这是合成验证材料，不是真实微信文章。</p></article>" },
+    { "sampleId": "demo-xhs", "platform": "xiaohongshu", "provenance": "synthetic", "text": "合成小红书笔记：记录自己的想法。" },
+    { "sampleId": "demo-bili-subtitle", "platform": "bilibili", "provenance": "synthetic", "subtitle": "1\n00:00:01,000 --> 00:00:03,000\n这是合成字幕。" },
+    { "sampleId": "demo-bili-collection", "platform": "bilibili", "provenance": "synthetic", "pages": [
+      { "entries": [{ "id": "demo-video", "folderId": "demo-folder" }], "nextCursor": "page-2" },
+      { "entries": [{ "id": "demo-video", "folderId": "demo-folder" }], "nextCursor": null }
+    ] }
+  ]
+}

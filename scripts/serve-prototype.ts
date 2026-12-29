@@ -1,0 +1,13 @@
+import {KnowledgeStore} from '../src/library/store.js';
+import {createAiService} from '../src/ai/service.js';
+import {existsSync} from 'node:fs';
+import {loadEnvFile} from 'node:process';
+import {createPrototypeServer} from '../src/prototype/server.js';
+if(existsSync('.env'))loadEnvFile('.env');
+const port=Number(process.env.PROTOTYPE_PORT||4173);
+if(!Number.isInteger(port)||port<1024||port>65535)throw new Error('Invalid PROTOTYPE_PORT');
+const store=new KnowledgeStore('.local/knowledge/library.sqlite');
+store.backup();
+const server=createPrototypeServer(createAiService(),store);
+server.on('error',(error)=>{console.error('本地预览启动失败：'+error.message);process.exitCode=1;});
+server.listen(port,'127.0.0.1',()=>console.log(`拾知：http://127.0.0.1:${port}（仅当前电脑可访问）`));

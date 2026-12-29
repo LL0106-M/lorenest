@@ -1,0 +1,17 @@
+import {describe,it,expect,vi,afterEach} from 'vitest';
+import {JSDOM} from 'jsdom';
+import {readFileSync} from 'node:fs';
+import {setupImports} from '../web/imports.js';
+import {recordChanges,createLibraryClient} from '../web/library-client.js';
+function setup(){const dom=new JSDOM(readFileSync('web/index.html','utf8'),{url:'http://127.0.0.1:4173'});vi.stubGlobal('document',dom.window.document);vi.stubGlobal('localStorage',dom.window.localStorage);vi.stubGlobal('sessionStorage',dom.window.sessionStorage);let state:any={items:[],notes:[],feeds:[],jobs:[],revision:0};const toast=vi.fn();const api=setupImports({getState:()=>state,acceptSnapshot:(s:any)=>{state=s},refresh:vi.fn(),toast,openDetail:vi.fn()});return {dom,getState:()=>state,api,toast,$:(id:string)=>dom.window.document.querySelector(id) as any};}
+afterEach(()=>{vi.unstubAllGlobals();vi.restoreAllMocks();});
+describe('background import UI',()=>{
+ it('submits a deduplicated batch to backend and never runs AI in browser',async()=>{const c=setup();const fetcher=vi.fn(async()=>new Response(JSON.stringify({items:[],notes:[],feeds:[],jobs:[],revision:1}),{status:202}));vi.stubGlobal('fetch',fetcher);c.$('#import-links').value='https://example.org/a\nhttps://example.org/a';await c.$('#import-start').onclick();expect(fetcher).toHaveBeenCalledTimes(1);const call=fetcher.mock.calls[0] as any;expect(call[0]).toBe('/api/library/jobs');expect(JSON.parse(call[1].body).entries).toHaveLength(1);expect(c.$('#import-start').disabled).toBe(false);c.dom.window.close();});
+ it('preserves input if server rejects submission',async()=>{const c=setup();vi.stubGlobal('fetch',vi.fn(async()=>new Response(JSON.stringify({error:'database unavailable'}),{status:503})));c.$('#import-links').value='https://example.org/a';await c.$('#import-start').onclick();expect(c.$('#import-links').value).toBe('https://example.org/a');expect(c.toast).toHaveBeenCalledWith('database unavailable');c.dom.window.close();});
+ it('uploads file as durable job with disabled AI',async()=>{const c=setup();c.$('#import-auto-ai').checked=false;const f=vi.fn(async()=>new Response(JSON.stringify({items:[],notes:[],feeds:[],jobs:[],revision:1}),{status:202}));vi.stubGlobal('fetch',f);await c.$('#import-files').onchange({target:{files:[{name:'note.md',size:20,text:async()=> '# Note'}],value:''}});const args=f.mock.calls[0] as any;expect(args[0]).toBe('/api/library/import-file');expect(JSON.parse(args[1].body)).toMatchObject({content:'# Note',analyze:false});c.dom.window.close();});
+ it('renders retryable task state from backend',()=>{const c=setup();c.api.render({items:[],feeds:[],jobs:[{id:'j',title:'Blog',status:'failed',message:'Timed out'}]});expect(c.$('#import-results').textContent).toContain('重试');expect(c.$('#import-results').textContent).toContain('Timed out');c.dom.window.close();});
+});
+describe('record edit protocol',()=>{
+ it('sends only changed records and their original value',()=>{const before={items:[{id:'1',body:'Old'},{id:'2',body:'Unchanged'}],notes:[]};const next={...before,items:[{id:'1',body:'New'},before.items[1]]};expect(recordChanges(before,next)).toEqual([{kind:'item',id:'1',before:before.items[0],after:next.items[0]}]);});
+ it('surfaces conflicts rather than retrying with a newer stale draft',async()=>{const f=vi.fn(async()=>new Response(JSON.stringify({error:'conflict'}),{status:409}));vi.stubGlobal('fetch',f);await expect(createLibraryClient().commit({items:[],notes:[]},{items:[{id:'1'}],notes:[]})).rejects.toThrow('conflict');expect(f).toHaveBeenCalledTimes(1);});
+});

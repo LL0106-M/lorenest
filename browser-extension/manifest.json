@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "拾知 · 网页剪藏",
+  "version": "0.1.0",
+  "description": "把当前阅读的文章与封面发送到本机拾知，确认后保存。",
+  "permissions": [
+    "activeTab",
+    "scripting"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1:4173/*"
+  ],
+  "action": {
+    "default_title": "剪藏到拾知"
+  },
+  "background": {
+    "service_worker": "background.js"
+  }
+}

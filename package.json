@@ -1,0 +1,32 @@
+{
+  "name": "personal-knowledge-ingestion",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "probe": "tsx scripts/probe-ingestion.ts",
+    "dev": "tsx scripts/serve-prototype.ts"
+  },
+  "dependencies": {
+    "@mozilla/readability": "^0.6.0",
+    "@types/jsdom": "^30.0.0",
+    "fast-xml-parser": "^5.12.2",
+    "ipaddr.js": "2.5.0",
+    "jsdom": "^29.1.1",
+    "parse5": "8.1.1",
+    "pdfjs-dist": "^6.5.438",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@phosphor-icons/core": "^2.1.1",
+    "@types/node": "^22.0.0",
+    "tsx": "4.23.16",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
+  }
+}

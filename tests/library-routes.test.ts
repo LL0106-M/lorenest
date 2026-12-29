@@ -1,0 +1,15 @@
+import {describe,it,expect,vi} from 'vitest';
+import type {AddressInfo} from 'node:net';
+import {createPrototypeServer} from '../src/prototype/server.js';
+import {createAiService} from '../src/ai/service.js';
+import {KnowledgeStore} from '../src/library/store.js';
+const article={url:'https://example.org/a',title:'A',body:'Stored body',cover:'',author:'',publishedAt:'',status:'ready',coverage:'extracted',provenance:'web',message:'Parsed'};
+async function run(test:(url:string,store:KnowledgeStore)=>Promise<void>){const store=new KnowledgeStore(':memory:');const server=createPrototypeServer(createAiService({provider:'disabled',model:'',baseUrl:'',apiKey:''}),store,{readLink:async()=>article,readFeed:async()=>({title:'Feed',entries:[article]}),readFile:async()=>({entries:[article]}),analyze:async()=>({summary:'Summary',topic:'未分类',tags:[],model:'test'})});await new Promise<void>(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+(server.address() as AddressInfo).port;try{await test(url,store);}finally{server.closeAllConnections();await new Promise<void>(r=>server.close(()=>r()));}}
+function post(base:string,path:string,data:any,origin=base){return fetch(base+'/api/library/'+path,{method:'POST',headers:{Origin:origin,'X-Shizhi-Request':'1','Content-Type':'application/json'},body:JSON.stringify(data)});}
+describe('library HTTP boundary',()=>{
+ it('rejects cross-origin reads and writes',()=>run(async url=>{expect((await fetch(url+'/api/library/state',{headers:{Origin:'https://evil.example'}})).status).toBe(403);expect((await post(url,'jobs',{entries:[{url:article.url}],analyze:false},'https://evil.example')).status).toBe(403);}));
+ it('acknowledges durable submission then processes without another client request',()=>run(async(url,store)=>{const r=await post(url,'jobs',{entries:[{url:article.url}],analyze:true});expect(r.status).toBe(202);const j=(await r.json()).ids[0];expect(store.job(j).status).toBe('queued');await vi.waitFor(()=>expect(store.job(j).status).toBe('done'),{timeout:10000,interval:50});expect(store.snapshot().items[0]!.summary).toBe('Summary');}));
+ it('keeps uploaded file in the job before sending success',()=>run(async(url,store)=>{const r=await post(url,'import-file',{name:'a.md',content:'Saved raw upload',analyze:false});expect(r.status).toBe(202);const j=(await r.json()).ids[0];expect(store.job(j).payload.content).toBe('Saved raw upload');}));
+ it('rejects malformed mutation and reports optimistic conflicts',()=>run(async url=>{const bad=await post(url,'mutate',{changes:[{kind:'item'}]});expect(bad.status).toBe(400);const r=await post(url,'mutate',{changes:[{kind:'item',id:'1',before:{id:'1'},after:null}]});expect(r.status).toBe(409);}));
+ it('exports state without raw upload payloads or credentials',()=>run(async(url,store)=>{store.enqueue('file',{name:'private.md',content:'RAW_PRIVATE_FILE',analyze:false});const response=await fetch(url+'/api/library/state');const text=await response.text();expect(text).not.toContain('RAW_PRIVATE_FILE');expect(text).not.toContain('apiKey');expect(text).toContain('private.md');}));
+});
