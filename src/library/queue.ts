@@ -42,6 +42,9 @@ export class ImportQueue{
    item=candidate;this.store.transaction(()=>{this.store.put('item',candidate);job=this.store.updateJob(job.id,{itemId:candidate.id});});
   }
   if(!item){this.finish(job,'cancelled','来源已删除');return;}
+  if(!item.body.trim()&&item.coverage==='metadata_only'){
+   this.finish(job,'needs_input','已收下视频资料卡，尚无字幕；请补充正文后重试');return;
+  }
   if(job.phase==='extract'){
    if(!item.body.trim()){
     const before={body:item.body,title:item.title};

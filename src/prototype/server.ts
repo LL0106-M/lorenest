@@ -6,7 +6,18 @@ import {createAiService,type AiService} from '../ai/service.js';
 import {handleImport} from '../import/routes.js';
 import {handleAi} from '../ai/routes.js';
 import { readFile } from 'node:fs/promises';
+import {CaptureService} from '../capture/service.js';
+import {handleCapture} from '../capture/routes.js';
 const assets: Record<string,{file:string;type:string}> = {
+  '/capture':{file:'capture.html',type:'text/html'},
+  '/capture.html':{file:'capture.html',type:'text/html'},
+  '/capture.css':{file:'capture.css',type:'text/css'},
+  '/capture.js':{file:'capture.js',type:'text/javascript'},
+  '/capture-api.js':{file:'capture-api.js',type:'text/javascript'},
+  '/capture-settings.html':{file:'capture-settings.html',type:'text/html'},
+  '/capture-settings.js':{file:'capture-settings.js',type:'text/javascript'},
+  '/manifest.webmanifest':{file:'manifest.webmanifest',type:'application/manifest+json'},
+  '/sw.js':{file:'sw.js',type:'text/javascript'},
   '/design-review.html':{file:'design-review.html',type:'text/html'},
   '/design-review.css':{file:'design-review.css',type:'text/css'},
   '/assets/design-reference.png':{file:'assets/design-reference.png',type:'image/png'},
@@ -39,6 +50,8 @@ const assets: Record<string,{file:string;type:string}> = {
 export function resolveAsset(path:string){return Object.hasOwn(assets,path)?assets[path]!:null;}
 export function createPrototypeServer(ai:AiService=createAiService(),store=new KnowledgeStore(':memory:'),deps:QueueDeps=queueDependencies(ai)){const queue=new ImportQueue(store,deps);const server=createServer(async(req,res)=>{
   if(!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host||'')){res.writeHead(403);res.end('Forbidden');return;}
+  if(req.url?.startsWith('/api/capture')){await handleCapture(req,res,new CaptureService(store));return;}
+  if(req.headers.authorization){res.writeHead(403,{'Content-Type':'application/json'});res.end(JSON.stringify({error:'收集凭证不能访问知识库或模型管理'}));return;}
   if(req.url?.startsWith('/api/library/')){await handleLibrary(req,res,store);return;}
   if(req.url?.startsWith('/api/import/')){await handleImport(req,res);return;}
   if(req.url?.startsWith('/api/')){await handleAi(req,res,ai);return;}

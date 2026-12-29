@@ -26,6 +26,8 @@ export class KnowledgeStore{
    CREATE TABLE IF NOT EXISTS records(kind TEXT NOT NULL,id TEXT NOT NULL,data TEXT NOT NULL,PRIMARY KEY(kind,id));
    CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY,kind TEXT NOT NULL,payload TEXT NOT NULL,itemId TEXT,status TEXT NOT NULL,phase TEXT NOT NULL,attempts INTEGER NOT NULL,nextRun INTEGER NOT NULL,message TEXT NOT NULL,createdAt INTEGER NOT NULL,updatedAt INTEGER NOT NULL);
    CREATE TABLE IF NOT EXISTS receipts(id TEXT PRIMARY KEY);
+   CREATE TABLE IF NOT EXISTS capture_devices(id TEXT PRIMARY KEY,label TEXT NOT NULL,tokenHash TEXT NOT NULL UNIQUE,createdAt INTEGER NOT NULL);
+   CREATE TABLE IF NOT EXISTS capture_receipts(id TEXT PRIMARY KEY,fingerprint TEXT NOT NULL,result TEXT NOT NULL,createdAt INTEGER NOT NULL);
    CREATE TABLE IF NOT EXISTS meta(id INTEGER PRIMARY KEY,revision INTEGER NOT NULL);
    INSERT OR IGNORE INTO meta VALUES(1,0);`);
  }
@@ -77,4 +79,14 @@ export class KnowledgeStore{
  retry(id:string){const job=this.job(id);if(!['failed','needs_input','cancelled'].includes(job.status))throw new StoreError('任务正在处理中或已完成');if(job.itemId&&!this.get('item',job.itemId))throw new StoreError('来源已删除，请重新导入');this.updateJob(id,{status:'queued',attempts:0,nextRun:Date.now(),message:'等待重试'});}
  backup(){if(this.path===':memory:'||Number(this.db.prepare('SELECT COUNT(*) AS n FROM records').get()!.n)===0)return null;const folder=join(dirname(this.path),'backups');mkdirSync(folder,{recursive:true});const path=join(folder,'knowledge-'+new Date().toISOString().slice(0,10)+'.sqlite');if(!existsSync(path))this.db.exec("VACUUM INTO '"+path.replace(/'/g,"''")+"'");return path;}
  close(){this.db.close();}
+ captureDevices(){return this.db.prepare('SELECT id,label,createdAt FROM capture_devices ORDER BY createdAt DESC').all();}
+ addCaptureDevice(id:string,label:string,tokenHash:string){if(this.captureDevices().length>=20)throw new StoreError('最多连接 20 个设备，请先撤销旧设备');this.db.prepare('INSERT INTO capture_devices VALUES(?,?,?,?)').run(id,label,tokenHash,Date.now());}
+ captureDevice(tokenHash:string){const row=this.db.prepare('SELECT id FROM capture_devices WHERE tokenHash=?').get(tokenHash);return row?String(row.id):null;}
+ revokeCaptureDevice(id:string){this.db.prepare('DELETE FROM capture_devices WHERE id=?').run(id);}
+ captureReceipt(id:string){const row=this.db.prepare('SELECT fingerprint,result FROM capture_receipts WHERE id=?').get(id);return row?{fingerprint:String(row.fingerprint),result:JSON.parse(String(row.result))}:null;}
+ saveCaptureReceipt(id:string,fingerprint:string,result:unknown){
+  this.db.prepare('DELETE FROM capture_receipts WHERE createdAt<?').run(Date.now()-30*86400000);
+  if(Number(this.db.prepare('SELECT COUNT(*) AS n FROM capture_receipts').get()!.n)>=10000)throw new StoreError('收集回执已达上限，请稍后再试',429);
+  this.db.prepare('INSERT INTO capture_receipts VALUES(?,?,?,?)').run(id,fingerprint,JSON.stringify(result),Date.now());
+ }
 }

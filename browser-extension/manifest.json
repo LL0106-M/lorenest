@@ -1,19 +1,23 @@
 {
   "manifest_version": 3,
-  "name": "拾知 · 网页剪藏",
-  "version": "0.1.0",
-  "description": "把当前阅读的文章与封面发送到本机拾知，确认后保存。",
+  "name": "LoreNest · 一键收下",
+  "version": "0.2.0",
+  "description": "点击收下当前网页或选中文字，后台继续整理；失败内容可重试。",
   "permissions": [
     "activeTab",
-    "scripting"
+    "scripting",
+    "storage"
   ],
   "host_permissions": [
     "http://127.0.0.1:4173/*"
   ],
+  "optional_host_permissions": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"],
+  "options_page": "options.html",
   "action": {
-    "default_title": "剪藏到拾知"
+    "default_title": "收下到 LoreNest"
   },
   "background": {
-    "service_worker": "background.js"
+    "service_worker": "background.js",
+    "type": "module"
   }
 }

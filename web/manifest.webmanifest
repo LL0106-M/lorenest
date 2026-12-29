@@ -1,0 +1,7 @@
+{
+ "id":"/", "name":"LoreNest · 拾知", "short_name":"拾知",
+ "start_url":"/capture", "scope":"/", "display":"standalone",
+ "lang":"zh-CN", "theme_color":"#f5efe3", "background_color":"#f5efe3",
+ "icons":[{"src":"/assets/ink-window.png","sizes":"any","type":"image/png","purpose":"any"}],
+ "share_target":{"action":"/capture","method":"GET","params":{"title":"title","text":"text","url":"url"}}
+}

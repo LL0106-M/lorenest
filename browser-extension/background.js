@@ -1,15 +1,49 @@
-chrome.action.onClicked.addListener(async tab=>{
- try{
-  if(!tab.id||!/^https?:\/\//.test(tab.url||'')||tab.url.startsWith('http://127.0.0.1:4173'))throw new Error('请在文章页面点击');
-  const [result]=await chrome.scripting.executeScript({target:{tabId:tab.id},func:()=>{
-   const selection=window.getSelection()?.toString().trim();const root=document.querySelector('#js_content,article,main,[role="main"]');
-   const clone=root?.cloneNode(true);clone?.querySelectorAll('script,style,nav,footer,header,form,iframe,button').forEach(n=>n.remove());
-   const meta=key=>document.querySelector(`meta[property="${key}"],meta[name="${key}"]`)?.content||'';
-   return {format:'shizhi-clip-v1',url:location.href,title:meta('og:title')||document.title,body:(selection||clone?.textContent||'').trim().slice(0,100000),cover:meta('og:image')||meta('twitter:image')||root?.querySelector('img')?.src||''};
-  }});
-  if(!result?.result)throw new Error('无法读取页面');
-  const target=await chrome.tabs.create({url:'http://127.0.0.1:4173/'});
-  let delivered=false;const listener=async(id,info)=>{if(delivered||id!==target.id||info.status!=='complete')return;delivered=true;chrome.tabs.onUpdated.removeListener(listener);try{await chrome.scripting.executeScript({target:{tabId:id},args:[JSON.stringify(result.result)],func:payload=>{sessionStorage.setItem('shizhi-pending-clip',payload);location.reload();}});}catch{await chrome.action.setBadgeText({text:'!'});}};
-  chrome.tabs.onUpdated.addListener(listener);const state=await chrome.tabs.get(target.id);if(state.status==='complete')await listener(target.id,{status:'complete'});setTimeout(()=>chrome.tabs.onUpdated.removeListener(listener),20000);await chrome.action.setBadgeText({text:''});
- }catch{await chrome.action.setBadgeText({text:'!'});await chrome.action.setTitle({title:'剪藏失败：请确认在网页内操作且拾知服务已启动'});}
+import {capturePage} from './capture-page.js';
+import {normalizeEndpoint,sendCapture} from './client.js';
+
+let chain=Promise.resolve();
+const serial=fn=>{const next=chain.then(fn);chain=next.catch(()=>{});return next;};
+async function badge(text,title){await chrome.action.setBadgeText({text});await chrome.action.setTitle({title});}
+async function flush(){
+ const {endpoint='http://127.0.0.1:4173',token='',pending=[]}=await chrome.storage.local.get(['endpoint','token','pending']);
+ if(!token)throw new Error('请先在扩展设置中连接 LoreNest');
+ const base=normalizeEndpoint(endpoint);let sent=0;
+ while(pending.length){
+  if(pending[0].endpoint!==base)throw new Error('待发送内容属于另一个服务地址，请恢复原地址，或在设置中清空待发送内容');
+  await badge('…','正在收下…');
+  const result=await sendCapture(base,token,pending[0].payload);
+  pending.shift();await chrome.storage.local.set({pending});sent++;
+  await badge('✓',result.message);
+ }
+ return {sent};
+}
+chrome.action.onClicked.addListener(tab=>{
+ void serial(async()=>{
+  const settings=await chrome.storage.local.get(['endpoint','token','analyze','pending']);
+  if(!settings.token){await chrome.runtime.openOptionsPage();return;}
+  const endpoint=normalizeEndpoint(settings.endpoint||'http://127.0.0.1:4173');
+  if(!tab.id||!/^https?:\/\//.test(tab.url||'')||new URL(tab.url).origin===endpoint)throw new Error('请在要收藏的文章页面点击扩展');
+  const pending=settings.pending||[];
+  if(pending.length>=20)throw new Error('已有 20 条待发送内容，请在设置中重试或清空');
+  const [result]=await chrome.scripting.executeScript({target:{tabId:tab.id},func:capturePage});
+  if(!result?.result)throw new Error('无法读取页面，请尝试复制链接');
+  pending.push({endpoint,payload:{...result.result,requestId:crypto.randomUUID(),analyze:settings.analyze===true}});
+  await chrome.storage.local.set({pending});
+  await flush();
+ }).catch(async e=>{await badge('!',e.message+'；已收集的待发送内容可在扩展设置中重试');});
+});
+chrome.runtime.onMessage.addListener((message,sender,respond)=>{
+ if(sender.id!==chrome.runtime.id||sender.url!==chrome.runtime.getURL('options.html'))return;
+ if(message.type==='retry'){
+  void serial(flush).then(result=>respond({ok:true,...result})).catch(async e=>{await badge('!',e.message);respond({ok:false,error:e.message});});return true;
+ }
+ if(message.type==='remove'){
+  void serial(async()=>{const {pending=[]}=await chrome.storage.local.get('pending');await chrome.storage.local.set({pending:pending.filter(p=>p.payload.requestId!==message.requestId)});await badge('','LoreNest · 收下当前页面');}).then(()=>respond({ok:true})).catch(e=>respond({ok:false,error:e.message}));return true;
+ }
+ if(message.type==='clear'){
+  void serial(async()=>{await chrome.storage.local.set({pending:[]});await badge('','LoreNest · 收下当前页面');}).then(()=>respond({ok:true})).catch(e=>respond({ok:false,error:e.message}));return true;
+ }
+ if(message.type==='settings'){
+  void serial(async()=>{const {pending=[]}=await chrome.storage.local.get('pending');const endpoint=normalizeEndpoint(message.endpoint);if(pending.some(p=>p.endpoint!==endpoint))throw new Error('请先发送或清空原服务的待发送内容，再切换地址');if(!/^lnc_[A-Za-z0-9_-]{43}$/.test(message.token))throw new Error('请填写有效的收集凭证');await chrome.storage.local.set({endpoint,token:message.token,analyze:message.analyze===true});}).then(()=>respond({ok:true})).catch(e=>respond({ok:false,error:e.message}));return true;
+ }
 });

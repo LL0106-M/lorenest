@@ -131,7 +131,7 @@ npm.cmd run probe -- --input .local/ingestion/my-samples.json --output .local/in
 
 点击“添加收藏”打开导入中心，支持批量网页链接、RSS/Atom与OPML、书签HTML、文章HTML、Markdown、TXT、PDF文字层、拾知剪藏文件。可自动调用已配置AI保存摘要和标签。资料卡支持原始封面及文字封面回退。
 
-浏览器剪藏扩展位于 `browser-extension/`，需要在Chrome/Edge手动加载。完整使用方式与限制见 [导入说明](docs/import-guide.md)。RSS定时更新由后端执行，关闭网页后继续；本机服务必须保持启动。账号收藏同步尚未实现。
+浏览器剪藏扩展位于 `browser-extension/`，需要在Chrome/Edge手动加载。新版本首次配置设备凭证后，点击图标直接收下，失败可重试。快速收集页位于 `/capture`，设备管理位于 `/capture-settings.html`。详见 [快速收集说明](docs/quick-capture.md) 和 [导入说明](docs/import-guide.md)。RSS定时更新由后端执行，关闭网页后继续；本机服务必须保持启动。账号收藏同步尚未实现。
 
 ## 本机持久化与后台处理
 
