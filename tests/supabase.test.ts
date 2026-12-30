@@ -1,0 +1,10 @@
+import {describe,it,expect,vi} from 'vitest';
+import {readSupabaseConfig,connectUser,checkSupabase} from '../src/cloud/supabase.js';
+const config={url:'https://example.supabase.co',publishableKey:'sb_publishable_fixture'};
+describe('Supabase connection boundary',()=>{
+ it('requires explicit hosted project and a publishable key',()=>{expect(readSupabaseConfig({SUPABASE_URL:config.url,SUPABASE_PUBLISHABLE_KEY:config.publishableKey})).toEqual(config);for(const key of ['sb_secret_fixture','sk-fixture','legacy-service-role'])expect(()=>readSupabaseConfig({SUPABASE_URL:config.url,SUPABASE_PUBLISHABLE_KEY:key})).toThrow(/Publishable/);for(const url of ['http://example.supabase.co','https://example.supabase.co.evil.com','https://u:p@example.supabase.co','https://example.supabase.co/path'])expect(()=>readSupabaseConfig({SUPABASE_URL:url,SUPABASE_PUBLISHABLE_KEY:config.publishableKey})).toThrow();});
+ it('does not create an authenticated client without checking the user',async()=>{const call=vi.fn(async()=>new Response(JSON.stringify({id:'user-a',aud:'authenticated',role:'authenticated',email:'qa@example.invalid'})));const result=await connectUser(config,'user-token',call);expect(result.userId).toBe('user-a');expect(call).toHaveBeenCalledTimes(1);});
+ it('redacts upstream auth failures',async()=>{await expect(connectUser(config,'token',async()=>new Response(JSON.stringify({message:'SECRET FROM UPSTREAM'}),{status:401}))).rejects.toThrow('登录已失效');});
+ it('refuses empty tokens before network access',async()=>{const call=vi.fn();await expect(connectUser(config,'',call)).rejects.toThrow();expect(call).not.toHaveBeenCalled();});
+ it('requires explicit anonymous permission denial for the connection probe',async()=>{expect(await checkSupabase(config,async()=>new Response(JSON.stringify({code:'42501',message:'permission denied'}),{status:401}))).toMatchObject({connected:true,anonymousAccess:'denied'});await expect(checkSupabase(config,async()=>new Response('[]',{status:200}))).rejects.toThrow(/匿名/);await expect(checkSupabase(config,async()=>new Response(JSON.stringify({code:'42P01'}),{status:404}))).rejects.toThrow(/迁移/);});
+});

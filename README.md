@@ -136,3 +136,5 @@ npm.cmd run probe -- --input .local/ingestion/my-samples.json --output .local/in
 ## 本机持久化与后台处理
 
 `npm run dev` 使用 `.local/knowledge/library.sqlite`。链接、文件和RSS任务在数据库中排队，正文与AI分析分阶段保存，重启后恢复。浏览器只提交和查看任务。可在“内容来源与连接”中导出/合并恢复JSON；启动时按天保存数据库快照。详情见 [导入与数据说明](docs/import-guide.md)。
+
+云端部署准备：目标为 Vercel + Supabase，当前应用仍使用本机 SQLite，尚未上线。配置与迁移边界见 [接入说明](docs/vercel-supabase.md)。

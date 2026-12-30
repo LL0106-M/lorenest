@@ -10,10 +10,12 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "probe": "tsx scripts/probe-ingestion.ts",
-    "dev": "tsx scripts/serve-prototype.ts"
+    "dev": "tsx scripts/serve-prototype.ts",
+    "supabase:check": "tsx scripts/check-supabase.ts"
   },
   "dependencies": {
     "@mozilla/readability": "^0.6.0",
+    "@supabase/supabase-js": "^2.121.0",
     "@types/jsdom": "^30.0.0",
     "fast-xml-parser": "^5.12.2",
     "ipaddr.js": "2.5.0",
