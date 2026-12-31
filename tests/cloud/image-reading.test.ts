@@ -53,6 +53,11 @@ it('marks incomplete image coverage and preserves the acquired text',async()=>{
 it('does not overwrite the shared title or original URL with a generic landing page',async()=>{
  const f=fixture([]);f.get().body='';f.get().title='用户提供的标题';await processOne(f.store,f.ai,async()=>({url:'https://www.xiaohongshu.com/',title:'小红书',body:'',cover:'',author:'',publishedAt:'',status:'needs_input',coverage:'link_only',provenance:'web',message:'页面受限'}));expect(f.get().title).toBe('用户提供的标题');expect(f.get().url).toBe(url);expect(f.commands.at(-1).p.message).toBe('页面受限');
 });
+it('does not replace a title with a hostname after an inaccessible page fetch',async()=>{
+ const f=fixture([]);f.get().body='';f.get().title='www.xiaohongshu.com';
+ await processOne(f.store,f.ai,async()=>({url,title:'www.xiaohongshu.com',body:'',cover:'',author:'',publishedAt:'',status:'needs_input',coverage:'link_only',provenance:'web',message:'读取受限'}));
+ expect(f.get().title).toBe('小红书笔记（待读取）');expect(f.get().url).toBe(url);expect(f.commands.at(-1).p.status).toBe('needs_input');
+});
 it('attaches only to an owned item, retaining its deduplication identity',async()=>{
  const item={...createItem(url),body:'原文',note:'我的想法'},command=vi.fn(async(_op:string,_p:any)=>true);
  const store:any={item:async()=>item,command,snapshot:async()=>({items:[item],jobs:[{id:'old',itemId:item.id,status:'running'}]})};
