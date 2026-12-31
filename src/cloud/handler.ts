@@ -1,4 +1,5 @@
 import {knowledgeSources,knowledgeTopics} from '../../web/model.js';
+import {attachImages} from './image-attachment.js';
 import {suggestOwnedFolder} from '../ai/folder-suggestion.js';
 import {authenticateDevice,deviceCommand,issueDevice,extensionOrigin} from './devices.js';
 import {z} from 'zod';
@@ -47,6 +48,7 @@ export function createCloudHandler(runtime:Runtime){
    if(route==='/api/capture/devices')return json(await issueDevice(clients.admin,owner,p),201);
    if(route==='/api/capture/revoke'){const q=z.object({id:z.uuid()}).strict().parse(p);await deviceCommand(clients.admin,owner,'revoke',q);return json(await deviceCommand(clients.admin,owner,'list'));}
    if(route==='/api/capture'){const result=await store.command('capture',prepareCapture(p));wake(store);return json(result,202);}
+   if(route==='/api/library/attach-images'){const result=await attachImages(store,p);wake(store);return json(result,202);}
    if(route==='/api/library/mutate'){await store.command('mutate',{changes:prepareChanges(p.changes)});return json(await store.snapshot());}
    if(route==='/api/library/retry-item'){const q=z.object({id:z.string().min(1).max(200),analyze:z.boolean()}).strict().parse(p);await store.command('retry',q);wake(store);return json(await store.snapshot(),202);}
    if(route==='/api/library/job-action'){

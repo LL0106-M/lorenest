@@ -8,6 +8,8 @@
 
 多级目录支持 8 层，收藏与笔记共用。云端数据库按顺序应用 foundation migration、`supabase/cloud-runtime.sql`、`supabase/auth-runtime.sql`、`supabase/folders-runtime.sql`、`supabase/capture-runtime.sql`。已有项目仅应用缺失的增量脚本，不要重复执行基础建表脚本。当前连接项目已完成这些迁移。扩展连接见[收集说明](docs/quick-capture.md)。
 
+图文收藏另需增量应用 `supabase/image-runtime.sql`：支持最多六张配图识别和同一收藏补图。内测单条上限 2 MB、每用户总量 20 MB；扩容前需将图片迁移至私有对象存储。识别来源、实测范围与受限情况见[图文收藏说明](docs/image-ingestion.md)。
+
 ## 产品需求
 
 公网内测部署：[Render 部署说明](docs/render-deployment.md)。仓库已提供免费实例的 `render.yaml`；这不代表已完成公网部署。免费实例会休眠，后台任务在服务运行时处理。

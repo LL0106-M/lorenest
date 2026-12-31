@@ -40,6 +40,8 @@ const assets: Record<string,{file:string;type:string}> = {
   '/notes.js':{file:'notes.js',type:'text/javascript'},
   '/motion.js':{file:'motion.js',type:'text/javascript'},
   '/app.js':{file:'app.js',type:'text/javascript'},
+  '/share-links.js':{file:'share-links.js',type:'text/javascript'},
+  '/image-input.js':{file:'image-input.js',type:'text/javascript'},
   '/model.js':{file:'model.js',type:'text/javascript'},
   '/assets/forest-leaves.jpg':{file:'assets/forest-leaves.jpg',type:'image/jpeg'},
   '/assets/tray.svg':{file:'assets/tray.svg',type:'image/svg+xml'},

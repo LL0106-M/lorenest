@@ -4,7 +4,8 @@ import {JSDOM} from 'jsdom';
 const parseHTML=(html:string)=>new JSDOM(html).window;
 import {XMLParser,XMLValidator} from 'fast-xml-parser';
 import {safeFetch,type FetchResult} from '../ingestion/safe-fetch.js';
-export type Imported={url:string;title:string;body:string;cover:string;author:string;publishedAt:string;status:string;coverage:string;provenance:string;message:string};
+import {xhsPage} from './xiaohongshu.js';
+export type Imported={url:string;title:string;body:string;cover:string;author:string;publishedAt:string;status:string;coverage:string;provenance:string;message:string;images?:string[];imageCount?:number};
 export function httpUrl(value:string,base?:string){if(!value.trim())return '';try{const u=new URL(value,base);return /^https?:$/.test(u.protocol)&&!u.username&&!u.password?u.href:'';}catch{return '';}}
 export function coverRef(value:string,base:string){
  if(value.startsWith('data:')){
@@ -28,9 +29,17 @@ export function parsePage(html:string,url:string):Imported{
  const gateBody=pageText.length<300&&/^(请完成验证码|请先登录|登录后查看|verify you are human|sign in to continue)/i.test(pageText);
  if(gateTitle||gateBody){item.message='页面需要登录、验证或已不可用，请提供正文';return item;}
  const source=new URL(url);
+ if(source.hostname==='xiaohongshu.com'||source.hostname.endsWith('.xiaohongshu.com')){
+  const note=xhsPage(document as unknown as Document,url);
+  if(!note){item.title='';item.cover='';item.message='小红书未返回这篇笔记的可读内容。请用浏览器扩展收集已打开的笔记，或补入原图识别。';return item;}
+  item.title=note.title.trim().slice(0,200);item.body=note.body.trim().slice(0,100000);item.author=note.author.slice(0,200);
+  const images=[...new Set(note.images.map((v:string)=>coverRef(v,url)).filter(Boolean))];item.imageCount=images.length;item.images=images.slice(0,6);item.cover=item.images[0]||item.cover;
+  item.status=item.body||item.images.length?'ready':'needs_input';item.coverage=item.body?'extracted':'images_only';item.message=item.images.length?'已取得笔记配图，图片内容尚待识别':'已取得笔记文字';return item;
+ }
  if((source.hostname==='bilibili.com'||source.hostname.endsWith('.bilibili.com'))&&source.pathname.includes('/video/')){item.coverage='metadata_only';item.message='已保存视频标题与封面；页面文字不是字幕，请导入字幕或转写正文';return item;}
  document.querySelectorAll('script,style,iframe,object,template,nav,footer,header,form').forEach(n=>n.remove());
  const article=document.querySelector('#js_content,article,main,[role="main"]');
+ const images=[...new Set([...article?.querySelectorAll('img')||[]].map(n=>coverRef(n.getAttribute('data-src')||n.getAttribute('src')||'',url)).filter(Boolean))];item.imageCount=images.length;item.images=images.slice(0,6);
  if(!item.cover)item.cover=coverRef(article?.querySelector('img')?.getAttribute('src')||article?.querySelector('img')?.getAttribute('data-src')||'',url);
  try{const result=new Readability(document as unknown as Document).parse();item.body=(result?.textContent||article?.textContent||'').trim();}catch{item.body=article?.textContent?.trim()||'';}
  if(item.body){const over=item.body.length>100000;item.body=item.body.slice(0,100000);item.coverage=over?'truncated':'extracted';item.status='ready';item.message=over?'正文超过 100,000 字，已截取；分析前请拆分':'已提取网页正文，请核对完整性';}

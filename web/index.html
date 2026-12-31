@@ -32,10 +32,11 @@
 <p class="help capture-intro">粘贴链接或分享文案，收进你的知识库。</p>
 <form id="quick-capture-form" class="quick-capture">
 <label for="quick-link">想收下什么？</label><textarea id="quick-link" rows="3" maxlength="10000" required placeholder="粘贴小红书、B 站、公众号或博客链接…"></textarea>
-<label class="check-label"><input id="quick-ai" type="checkbox" checked> AI 自动整理摘要与标签</label><p class="quick-privacy">开启后，解析到的正文会发送至已配置的 AI 服务。</p>
+<details id="quick-image-input" hidden><summary>补入原图（网页读取受限时）</summary><label for="quick-images">选择这篇笔记的图片，最多 6 张</label><input id="quick-images" type="file" multiple accept="image/png,image/jpeg,image/webp"><p class="help">保留原链接；图片会压缩后上传。已有收藏会补入这些图片并重新整理。</p></details>
+<label class="check-label"><input id="quick-ai" type="checkbox" checked> AI 识别配图、整理摘要与标签</label><p class="quick-privacy">开启后，获取的正文和配图会发送至已配置的 AI 服务。图片识别结果需核对。</p>
 <button class="primary" id="quick-submit" type="submit">解析并收藏</button>
 </form>
-<section id="quick-result" class="quick-result" hidden aria-live="polite"><p id="quick-status" role="status"></p><h3 id="quick-title"></h3><p id="quick-summary"></p><div id="quick-tags"></div><button type="button" id="quick-view" class="secondary" hidden>查看收藏</button></section>
+<section id="quick-result" class="quick-result" hidden aria-live="polite"><p id="quick-status" role="status"></p><h3 id="quick-title"></h3><a id="quick-source" target="_blank" rel="noopener noreferrer" hidden>打开原始分享链接</a><p id="quick-summary"></p><div id="quick-tags"></div><button type="button" id="quick-view" class="secondary" hidden>查看收藏</button></section>
 <details id="import-more" class="import-more"><summary>其他导入方式</summary>
 <details class="workflow-guide"><summary>一条收藏，会怎样变成知识？</summary><ol><li><b>读取内容</b><span>程序识别链接、提取正文与封面，并检查重复。</span></li><li><b>保存原文</b><span>先保存可追溯的原始资料，读取不完整时等待你补充。</span></li><li><b>AI 整理</b><span>开启自动整理后，模型生成摘要、主题建议和标签；已有分类保留。</span></li><li><b>校验入库</b><span>程序检查返回格式，再保存 AI 结果。失败可重试，原文保留。</span></li></ol><p class="help">和 Ori 对话时：先按关键词找正文片段，再由 AI 回答，最后核验引文。没有匹配资料时会说明，不会自动搜索外部网页。</p></details>
 <div class="import-layout"><section><h3>链接与批量收藏</h3><label for="import-links">粘贴链接或分享文本 · 最多 100 条</label><textarea id="import-links" rows="5" maxlength="100000" placeholder="https://blog.example.com/article&#10;也可以一次粘贴多条分享链接"></textarea><label class="check-label"><input type="checkbox" id="import-auto-ai" checked> 获取正文后自动生成摘要、分类和标签</label><p class="help">开启后，正文发送至已配置的 AI 服务；超出 20,000 字的资料需拆分后分析。</p><button class="primary" type="button" id="import-start">开始导入</button><button class="secondary" type="button" id="import-stop" hidden>取消排队任务</button>

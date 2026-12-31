@@ -1,4 +1,5 @@
 import {validateFolder} from './folders.js';
+import {extractShareUrls,shareTitle} from './share-links.js';
 export const platformNames = {xiaohongshu:'小红书',bilibili:'哔哩哔哩',wechat:'微信公众号',web:'网页'};
 export const topics = ['全部','AI 学习','产品思考','内容创作','未分类'];
 export const storageKey = 'shizhi-prototype-v1';
@@ -16,11 +17,11 @@ function platformOf(host) {
 }
 export function createItem(input, topic='未分类') {
   if(typeof input !== 'string' || input.length>10000) throw new Error('分享内容请控制在 10,000 字以内');
-  const urls=[...new Set((input.replace(/https?:\/\//gi, '\n$&').match(/https?:\/\/[^\s<>"\[\]，。；！、（）]+/gi)||[]).map(s=>s.replace(/[。；，！、）)]+$/g,'')))];
+  const urls=extractShareUrls(input);
   if(urls.length>1) throw new Error('一次添加一个链接，请先选择要保存的内容');
   if(!urls.length) throw new Error('请粘贴完整的 HTTP 或 HTTPS 分享链接');
   const url=validUrl(urls[0]); const platform=platformOf(url.hostname.toLowerCase().replace(/\.$/,''));
-  return {id:crypto.randomUUID(),url:url.href,title:platformNames[platform]+'收藏',platform,topic,body:'',note:'',demo:false,createdAt:new Date().toISOString()};
+  return {id:crypto.randomUUID(),url:url.href,originalUrl:url.href,title:shareTitle(input)||platformNames[platform]+'收藏',platform,topic,body:'',note:'',demo:false,createdAt:new Date().toISOString()};
 }
 export function identity(item) {
   const url=validUrl(item.url);
@@ -46,6 +47,8 @@ export function decodeState(raw) {
   for(const i of s.items) {
     if(!i || ['id','url','title','platform','topic','body','note','createdAt'].some(k=>typeof i[k]!=='string') || typeof i.demo!=='boolean' || !(i.platform in platformNames) || ids.has(i.id) || i.body.length>100000 || i.title.length>200) throw new Error('收藏记录格式无法读取');
     validUrl(i.url); ids.add(i.id);
+    for(const key of ['originalUrl','resolvedUrl'])if(i[key]!==undefined)validUrl(i[key]);
+    if(i.images!==undefined){if(!Array.isArray(i.images)||i.images.length>6||i.images.some(v=>typeof v!=='string'||v.length>350000)||i.images.join('').length>900000)throw new Error('配图格式无法读取');for(const v of i.images)if(!/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+=*$/.test(v))validUrl(v);}
     if(i.cover!==undefined&&(typeof i.cover!=='string'||i.cover.length>350000))throw new Error('封面格式无法读取');
     if(i.cover&&!/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+=*$/.test(i.cover))validUrl(i.cover);
     if(i.summary!==undefined&&(typeof i.summary!=='string'||i.summary.length>2000))throw new Error('摘要格式无法读取');

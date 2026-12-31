@@ -33,5 +33,5 @@ it('preserves input and idempotency key after a failed request',async()=>{
 it('shows incomplete extraction as requiring source text instead of success',async()=>{
  const f=await setup();(f.doc.querySelector('#quick-link') as HTMLTextAreaElement).value='https://example.org/post';vi.stubGlobal('fetch',vi.fn(async()=>Response.json({itemId:'one',jobId:'job'})));await f.submit();
  f.setState({items:[{id:'one',title:'受限文章',body:''}],jobs:[{id:'job',status:'needs_input',message:'尚未取得正文，请补充'}],feeds:[]});
- expect(f.doc.querySelector('#quick-status')?.textContent).toContain('尚未取得正文');expect(f.doc.querySelector('#quick-view')?.textContent).toBe('补充正文');
+ expect(f.doc.querySelector('#quick-status')?.textContent).toContain('尚未取得正文');expect(f.doc.querySelector('#quick-view')?.textContent).toBe('查看并补充');
 });
