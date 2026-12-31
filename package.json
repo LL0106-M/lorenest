@@ -9,14 +9,19 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
+    "build:cloud": "node scripts/build-cloud.mjs",
+    "auth:mail:configure": "tsx scripts/configure-auth-mail.ts",
     "probe": "tsx scripts/probe-ingestion.ts",
     "dev": "tsx scripts/serve-prototype.ts",
-    "supabase:check": "tsx scripts/check-supabase.ts"
+    "supabase:check": "tsx scripts/check-supabase.ts",
+    "dev:cloud": "tsx scripts/serve-cloud.ts",
+    "start": "tsx scripts/serve-cloud.ts"
   },
   "dependencies": {
     "@mozilla/readability": "^0.6.0",
-    "@supabase/supabase-js": "^2.121.0",
+    "@supabase/supabase-js": "2.121.0",
     "@types/jsdom": "^30.0.0",
+    "@vercel/functions": "4.0.9",
     "fast-xml-parser": "^5.12.2",
     "ipaddr.js": "2.5.0",
     "jsdom": "^29.1.1",
@@ -25,6 +30,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.4",
     "@phosphor-icons/core": "^2.1.1",
     "@types/node": "^22.0.0",
     "tsx": "4.23.16",

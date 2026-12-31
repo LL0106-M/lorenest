@@ -1,3 +1,4 @@
+import {knowledgeSources} from './model.js';
 const $=s=>document.querySelector(s);
 const el=(tag,cls,text)=>{const node=document.createElement(tag);if(cls)node.className=cls;if(text!==undefined)node.textContent=text;return node;};
 async function request(path,payload){
@@ -20,7 +21,7 @@ export function setupAI({getState,getDraft,saveDetail,openDetail,openNote,toast,
   try{
    ensureConfigured();const draft=getDraft();if(!draft.body.trim())throw new Error('请先补充正文，只有链接无法分析。');if(draft.body.length>20000)throw new Error('单次分析最多 20,000 字，请先拆成较短资料。');
    const snapshot=await saveDetail();analysisBusy=true;button.disabled=true;button.textContent='正在阅读正文…';
-   const analysis=await request('analyze',cleanItem(snapshot));if(!unchanged(snapshot)){toast('正文或所选资料已变化，请重新分析。');return;}
+   const analysis=await request('analyze',getState().cloud?{id:snapshot.id}:cleanItem(snapshot));if(!unchanged(snapshot)){toast('正文或所选资料已变化，请重新分析。');return;}
    if(saveAnalysis)await saveAnalysis(snapshot,analysis);
    const heading=el('b','','AI 摘要 · '+analysis.model),summary=el('p','ai-summary',analysis.summary),meta=el('p','help','建议主题：'+analysis.topic+' · 标签：'+(analysis.tags.join('、')||'无'));
    result.append(heading,summary,meta,el('p','help','AI 建议可能有误，请核对正文后采用。'));
@@ -32,18 +33,18 @@ export function setupAI({getState,getDraft,saveDetail,openDetail,openNote,toast,
   if(chatBusy){toast('请等待当前回答完成');return;}
   try{ensureConfigured();}catch(e){toast(e.message);return;}
   const scope=$('#chat-scope').value;if(scope!==lastScope){history=[];lastScope=scope;}
-  const items=getState().items.filter(i=>i.body.trim()&&(scope==='all'||i.id===scope)).map(cleanItem);
+  const items=knowledgeSources(getState()).filter(i=>i.body.trim()&&(scope==='all'||i.id===scope)).map(cleanItem);
   if(!items.length){toast('这个范围内没有正文，请先为收藏补充内容');return;}
-  const payload={question,items,history:history.slice(-6),scope};if(new Blob([JSON.stringify(payload)]).size>2*1024*1024){toast('资料较多，请先选择单篇资料再提问');return;}
+  const payload={question,...(getState().cloud?{}:{items}),history:history.slice(-6),scope};if(new Blob([JSON.stringify(payload)]).size>2*1024*1024){toast('资料较多，请先选择单篇资料再提问');return;}
   $('#question').value='';const messages=$('#messages');if($('.chat-welcome'))messages.replaceChildren();messages.append(el('div','question-bubble',question));const answer=el('div','answer');answer.append(el('p','','正在查阅相关正文…'));messages.append(answer);
   chatBusy=true;const send=$('#chat-form button');send.disabled=true;
   try{
    const data=await request('chat',payload);
-   const valid=()=>data.citations.every(c=>getState().items.some(i=>i.id===c.itemId&&i.body===items.find(s=>s.id===c.itemId)?.body&&i.body.includes(c.quote)));
+   const valid=()=>data.citations.every(c=>knowledgeSources(getState()).some(i=>i.id===c.itemId&&i.body===items.find(s=>s.id===c.itemId)?.body&&i.body.includes(c.quote)));
    if(!valid())throw new Error('引用来源已修改或删除，请重新提问。');
    answer.replaceChildren(el('b','',data.grounded?'AI 回答 · '+data.model:'资料不足'),el('p','ai-answer',data.answer));
-   for(const citation of data.citations){const ref=el('button','evidence');ref.type='button';ref.append(el('span','',citation.quote),el('small','',`[${citation.sourceId}] ${citation.demo?'演示资料 · ':''}${citation.title}`));ref.onclick=()=>{if(!valid()){toast('引用来源已变化，请重新提问');return;}openDetail(citation.itemId);};answer.append(ref);}
-   if(data.grounded){answer.append(el('p','help','引文已核对原文；AI 的解读仍需你判断。'));const note=el('button','secondary','整理成笔记');note.onclick=()=>{if(!valid()){toast('引用来源已变化，请重新提问');return;}openNote({title:question.slice(0,170)+' · AI 回答',body:data.answer+'\n\n引用来源：\n'+data.citations.map(c=>{const i=getState().items.find(x=>x.id===c.itemId);return `[${c.sourceId}] ${c.title}\n${c.quote}\n${i.demo?'原创演示资料':i.url}`;}).join('\n\n')+'\n\n模型：'+data.model+'\n\n我的理解：\n'});};answer.append(note);history.push({role:'user',content:question},{role:'assistant',content:data.answer});history=history.slice(-6);}
+   for(const citation of data.citations){const ref=el('button','evidence');ref.type='button';ref.append(el('span','',citation.quote),el('small','',`[${citation.sourceId}] ${citation.demo?'演示资料 · ':''}${citation.title}`));ref.onclick=()=>{if(!valid()){toast('引用来源已变化，请重新提问');return;}const source=knowledgeSources(getState()).find(i=>i.id===citation.itemId);if(source?.kind==='note')openNote(getState().notes.find(n=>n.id===source.noteId));else openDetail(citation.itemId);};answer.append(ref);}
+   if(data.grounded){answer.append(el('p','help','引文已核对原文；AI 的解读仍需你判断。'));const note=el('button','secondary','整理成笔记');note.onclick=()=>{if(!valid()){toast('引用来源已变化，请重新提问');return;}openNote({title:question.slice(0,170)+' · AI 回答',body:data.answer+'\n\n引用来源：\n'+data.citations.map(c=>{const i=knowledgeSources(getState()).find(x=>x.id===c.itemId);return `[${c.sourceId}] ${c.title}\n${c.quote}\n${i.demo?'原创演示资料':i.url}`;}).join('\n\n')+'\n\n模型：'+data.model+'\n\n我的理解：\n'});};answer.append(note);history.push({role:'user',content:question},{role:'assistant',content:data.answer});history=history.slice(-6);}
   }catch(e){answer.replaceChildren(el('p','form-error',e.name==='TimeoutError'?'模型响应超时，请稍后重试。':e.message));}finally{chatBusy=false;send.disabled=false;messages.scrollTop=messages.scrollHeight;}
  }
  void refresh();return {ask};

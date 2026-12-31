@@ -6,7 +6,7 @@ import {httpUrl} from '../import/service.js';
 const limit=16*1024*1024;
 const url=z.string().max(10000).refine(v=>Boolean(httpUrl(v)));
 const entry=z.object({url,title:z.string().max(200).optional(),body:z.string().max(100000).optional(),cover:z.string().max(350000).optional(),provenance:z.enum(['web','file','clip','rss','bookmark']).optional(),coverage:z.string().max(100).optional(),message:z.string().max(1000).optional()});
-const changes=z.array(z.object({kind:z.enum(['item','note','feed']),id:z.string().min(1).max(200),before:z.record(z.string(),z.unknown()).nullable(),after:z.record(z.string(),z.unknown()).nullable()})).max(500);
+const changes=z.array(z.object({kind:z.enum(['item','note','feed','folder']),id:z.string().min(1).max(200),before:z.record(z.string(),z.unknown()).nullable(),after:z.record(z.string(),z.unknown()).nullable()})).max(500);
 function reply(res:ServerResponse,status:number,data:unknown){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data));}
 export async function handleLibrary(req:IncomingMessage,res:ServerResponse,store:KnowledgeStore){
  const path=req.url?.split('?')[0];const expected='http://'+req.headers.host;

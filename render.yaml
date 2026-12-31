@@ -1,0 +1,39 @@
+# Free invited beta. Idle services sleep; queued work resumes when the service wakes.
+# Database and SMTP are already hosted by Supabase; no Render database is created.
+services:
+  - type: web
+    name: lorenest
+    runtime: node
+    plan: free
+    region: singapore
+    repo: https://github.com/LL0106-M/lorenest
+    branch: feat/vercel-supabase-setup
+    buildCommand: npm ci --include=dev && npm run typecheck && npm run build:cloud
+    startCommand: npm start
+    healthCheckPath: /healthz
+    autoDeployTrigger: "off"
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: CLOUD_DEV
+        value: "0"
+      - key: CLOUD_WORKER_ENABLED
+        value: "1"
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: APP_ALLOWED_EMAILS
+        sync: false
+      - key: AI_PROVIDER
+        value: compatible
+      - key: AI_BASE_URL
+        sync: false
+      - key: AI_MODEL
+        sync: false
+      - key: AI_API_KEY
+        sync: false

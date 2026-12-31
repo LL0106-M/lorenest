@@ -1,5 +1,5 @@
 import {captureRequest} from './capture-api.js';
-const $=id=>document.getElementById(id),key='lorenest-capture-draft';
+const $=id=>document.getElementById(id),key='lorenest-capture-draft'+(window.lorenestUserId?':'+window.lorenestUserId:'');
 let pending=null,busy=false;
 try{$('capture-analyze').checked=localStorage.getItem('lorenest-capture-auto-ai')==='true';}catch{}
 $('capture-analyze').addEventListener('change',()=>{try{localStorage.setItem('lorenest-capture-auto-ai',String($('capture-analyze').checked));}catch{}});

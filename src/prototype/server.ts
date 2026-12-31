@@ -9,6 +9,13 @@ import { readFile } from 'node:fs/promises';
 import {CaptureService} from '../capture/service.js';
 import {handleCapture} from '../capture/routes.js';
 const assets: Record<string,{file:string;type:string}> = {
+  '/assets/lorenest-reading.webp':{file:'assets/lorenest-reading.webp',type:'image/webp'},
+  '/bookshop.css':{file:'bookshop.css',type:'text/css'},
+  '/login.html':{file:'login.html',type:'text/html; charset=utf-8'},
+  '/login.js':{file:'login.js',type:'text/javascript'},
+  '/assets/lorenest-logo-white.webp':{file:'assets/lorenest-logo-white.webp',type:'image/webp'},
+  '/assets/lorenest-bookshop.webp':{file:'assets/lorenest-bookshop.webp',type:'image/webp'},
+  '/assets/eye.svg':{file:'assets/eye.svg',type:'image/svg+xml'},
   '/capture':{file:'capture.html',type:'text/html'},
   '/capture.html':{file:'capture.html',type:'text/html'},
   '/capture.css':{file:'capture.css',type:'text/css'},
@@ -27,6 +34,11 @@ const assets: Record<string,{file:string;type:string}> = {
   '/library-client.js':{file:'library-client.js',type:'text/javascript'},
   '/imports.js':{file:'imports.js',type:'text/javascript'},
   '/imports.css':{file:'imports.css',type:'text/css'},
+  '/folders.js':{file:'folders.js',type:'text/javascript'},
+  '/assets/lorenest-clipper.zip':{file:'assets/lorenest-clipper.zip',type:'application/zip'},
+  '/folder-review.js':{file:'folder-review.js',type:'text/javascript'},
+  '/notes.js':{file:'notes.js',type:'text/javascript'},
+  '/motion.js':{file:'motion.js',type:'text/javascript'},
   '/app.js':{file:'app.js',type:'text/javascript'},
   '/model.js':{file:'model.js',type:'text/javascript'},
   '/assets/forest-leaves.jpg':{file:'assets/forest-leaves.jpg',type:'image/jpeg'},
@@ -54,7 +66,7 @@ export function createPrototypeServer(ai:AiService=createAiService(),store=new K
   if(req.headers.authorization){res.writeHead(403,{'Content-Type':'application/json'});res.end(JSON.stringify({error:'收集凭证不能访问知识库或模型管理'}));return;}
   if(req.url?.startsWith('/api/library/')){await handleLibrary(req,res,store);return;}
   if(req.url?.startsWith('/api/import/')){await handleImport(req,res);return;}
-  if(req.url?.startsWith('/api/')){await handleAi(req,res,ai);return;}
+  if(req.url?.startsWith('/api/')){await handleAi(req,res,ai,store);return;}
   if(!['GET','HEAD'].includes(req.method||'')){res.writeHead(405);res.end();return;}
   const asset=resolveAsset((req.url||'/').split('?')[0]!);
   if(!asset){res.writeHead(404);res.end('Not found');return;}

@@ -1,0 +1,9 @@
+import {createHash} from 'node:crypto';
+import {z} from 'zod';
+import {createItem,identity,decodeState} from '../../web/model.js';
+import {coverRef} from '../import/service.js';
+import {CloudError} from './auth.js';
+const capture=z.object({requestId:z.string().min(8).max(100).regex(/^[\w-]+$/),text:z.string().max(10000).default(''),url:z.string().max(10000).default(''),title:z.string().max(200).default(''),body:z.string().max(100000).default(''),cover:z.string().max(350000).default(''),kind:z.enum(['link','page','selection']).default('link'),analyze:z.boolean().default(false)}).strict();
+export function prepareCapture(value:unknown){const p=capture.parse(value);let base;try{base=createItem(p.url||p.text);}catch(e){throw new CloudError(e instanceof Error?e.message:'链接格式不正确');}const video=base.platform==='bilibili'&&p.kind!=='selection';const body=p.kind==='link'||video?'':p.body.trim();const item={...base,title:p.title.trim()||base.title,body,cover:coverRef(p.cover,base.url),coverage:video?'metadata_only':body?(p.kind==='selection'?'excerpt':'clipped'):'link_only',provenance:p.kind==='link'?'web':'clip',status:body?'ready':'needs_input'};return {requestId:p.requestId,fingerprint:createHash('sha256').update(JSON.stringify(p)).digest('hex'),item,source_key:identity(item),analyze:p.analyze};}
+const changes=z.array(z.object({kind:z.enum(['item','note','folder']),id:z.string().min(1).max(200),before:z.record(z.string(),z.unknown()).nullable(),after:z.record(z.string(),z.unknown()).nullable()}).strict()).max(500);
+export function prepareChanges(value:unknown){return changes.parse(value).map(c=>{if(c.after){if(c.after.id!==c.id)throw new CloudError('资料编号不一致');try{decodeState(JSON.stringify({version:1,items:c.kind==='item'?[c.after]:[],notes:c.kind==='note'?[c.after]:[],folders:c.kind==='folder'?[c.after]:[]}));}catch{throw new CloudError('资料格式不正确');}}return {...c,source_key:c.kind==='item'&&c.after?identity(c.after):null};});}

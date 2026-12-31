@@ -6,8 +6,8 @@ export async function libraryRequest(path,payload){
 }
 export function recordChanges(before,next){
  const changes=[];
- for(const [field,kind] of [['items','item'],['notes','note']]){
-  const old=new Map(before[field].map(i=>[i.id,i])),fresh=new Map(next[field].map(i=>[i.id,i]));
+ for(const [field,kind] of [['items','item'],['notes','note'],['folders','folder']]){
+  const old=new Map((before[field]||[]).map(i=>[i.id,i])),fresh=new Map((next[field]||[]).map(i=>[i.id,i]));
   for(const id of new Set([...old.keys(),...fresh.keys()])){const a=old.get(id)||null,b=fresh.get(id)||null;if(JSON.stringify(a)!==JSON.stringify(b))changes.push({kind,id,before:a,after:b});}
  }
  return changes;

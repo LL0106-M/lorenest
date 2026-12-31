@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "LoreNest · 一键收下",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "点击收下当前网页或选中文字，后台继续整理；失败内容可重试。",
   "permissions": [
     "activeTab",

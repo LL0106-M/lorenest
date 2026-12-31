@@ -44,6 +44,6 @@ chrome.runtime.onMessage.addListener((message,sender,respond)=>{
   void serial(async()=>{await chrome.storage.local.set({pending:[]});await badge('','LoreNest · 收下当前页面');}).then(()=>respond({ok:true})).catch(e=>respond({ok:false,error:e.message}));return true;
  }
  if(message.type==='settings'){
-  void serial(async()=>{const {pending=[]}=await chrome.storage.local.get('pending');const endpoint=normalizeEndpoint(message.endpoint);if(pending.some(p=>p.endpoint!==endpoint))throw new Error('请先发送或清空原服务的待发送内容，再切换地址');if(!/^lnc_[A-Za-z0-9_-]{43}$/.test(message.token))throw new Error('请填写有效的收集凭证');await chrome.storage.local.set({endpoint,token:message.token,analyze:message.analyze===true});}).then(()=>respond({ok:true})).catch(e=>respond({ok:false,error:e.message}));return true;
+  void serial(async()=>{const {pending=[],token:oldToken}=await chrome.storage.local.get(['pending','token']);const endpoint=normalizeEndpoint(message.endpoint);if(pending.some(p=>p.endpoint!==endpoint)||pending.length&&oldToken!==message.token)throw new Error('请先发送或清空待发送内容，再切换地址或收集凭证，避免发送到另一个账号');if(!/^lnc_[A-Za-z0-9_-]{43}$/.test(message.token))throw new Error('请填写有效的收集凭证');await chrome.storage.local.set({endpoint,token:message.token,analyze:message.analyze===true});}).then(()=>respond({ok:true})).catch(e=>respond({ok:false,error:e.message}));return true;
  }
 });

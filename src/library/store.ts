@@ -1,10 +1,11 @@
+import {validateFolders} from '../../web/folders.js';
 import {DatabaseSync} from 'node:sqlite';
 import {mkdirSync,existsSync} from 'node:fs';
 import {dirname,join} from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
 import {z} from 'zod';
 import {decodeState} from '../../web/model.js';
-export type Kind='item'|'note'|'feed';
+export type Kind='item'|'note'|'feed'|'folder';
 export type RecordData=Record<string,any>;
 export type Change={kind:Kind;id:string;before:RecordData|null;after:RecordData|null};
 export type Job={id:string;kind:'entry'|'file'|'feed';payload:any;itemId:string|null;status:string;phase:string;attempts:number;nextRun:number;message:string;createdAt:number;updatedAt:number};
@@ -14,7 +15,7 @@ const feedSchema=z.object({id:z.string().min(1).max(200),url:http,title:z.string
 function validate(kind:Kind,data:RecordData,id:string){
  if(data.id!==id||id.length>200||!id||JSON.stringify(data).length>500000)throw new StoreError('记录格式不正确');
  if(kind==='feed'){feedSchema.parse(data);return;}
- decodeState(JSON.stringify({version:1,items:kind==='item'?[data]:[],notes:kind==='note'?[data]:[]}));
+ decodeState(JSON.stringify({version:1,items:kind==='item'?[data]:[],notes:kind==='note'?[data]:[],folders:kind==='folder'?[data]:[]}));
 }
 const equal=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
 export class KnowledgeStore{
@@ -37,28 +38,29 @@ export class KnowledgeStore{
  get(kind:Kind,id:string):RecordData|null{const r=this.db.prepare('SELECT data FROM records WHERE kind=? AND id=?').get(kind,id) as {data:string}|undefined;return r?JSON.parse(r.data):null;}
  put(kind:Kind,data:RecordData){validate(kind,data,data.id);this.db.prepare('INSERT INTO records(kind,id,data) VALUES(?,?,?) ON CONFLICT(kind,id) DO UPDATE SET data=excluded.data').run(kind,data.id,JSON.stringify(data));this.bump();}
  patch(kind:Kind,id:string,patch:RecordData){const old=this.get(kind,id);if(!old)return null;const next={...old,...patch,id};this.put(kind,next);return next;}
- snapshot(){return {version:2,revision:Number(this.db.prepare('SELECT revision FROM meta WHERE id=1').get()!.revision),items:this.records('item'),notes:this.records('note'),feeds:this.records('feed'),jobs:this.jobs().map(({payload,...j})=>({...j,title:payload.entry?.title||payload.entry?.url||payload.name||payload.url||'导入任务'}))};}
+ snapshot(){return {version:2,revision:Number(this.db.prepare('SELECT revision FROM meta WHERE id=1').get()!.revision),items:this.records('item'),notes:this.records('note'),folders:this.records('folder'),feeds:this.records('feed'),jobs:this.jobs().map(({payload,...j})=>({...j,title:payload.entry?.title||payload.entry?.url||payload.name||payload.url||'导入任务'}))};}
  mutate(changes:Change[]){
   if(!Array.isArray(changes)||changes.length>500)throw new StoreError('一次最多修改 500 条记录');
   return this.transaction(()=>{
    const seen=new Set<string>();
-   for(const c of changes){if(!['item','note','feed'].includes(c.kind)||typeof c.id!=='string'||seen.has(c.kind+c.id))throw new StoreError('修改请求格式不正确');seen.add(c.kind+c.id);if(!equal(this.get(c.kind,c.id),c.before))throw new StoreError('资料已被其他页面或后台任务修改。你的输入已保留，请重新打开最新资料后合并。',409);if(c.after)validate(c.kind,c.after,c.id);}
+   for(const c of changes){if(!['item','note','feed','folder'].includes(c.kind)||typeof c.id!=='string'||seen.has(c.kind+c.id))throw new StoreError('修改请求格式不正确');seen.add(c.kind+c.id);if(!equal(this.get(c.kind,c.id),c.before))throw new StoreError('资料已被其他页面或后台任务修改。你的输入已保留，请重新打开最新资料后合并。',409);if(c.after)validate(c.kind,c.after,c.id);}
    for(const c of changes){if(c.after)this.put(c.kind,c.after);else{this.db.prepare('DELETE FROM records WHERE kind=? AND id=?').run(c.kind,c.id);if(c.kind==='item'){this.db.prepare("UPDATE jobs SET status='cancelled',message='来源已删除',updatedAt=? WHERE itemId=? AND status IN ('queued','running','retry')").run(Date.now(),c.id);}this.bump();}}
-   for(const kind of ['item','note','feed'] as Kind[])if(this.records(kind).length>(kind==='feed'?50:2000))throw new StoreError('资料数量超出本机版本限制');
-   return this.snapshot();
+   for(const kind of ['item','note','feed','folder'] as Kind[])if(this.records(kind).length>(kind==='feed'?50:2000))throw new StoreError('资料数量超出本机版本限制');
+   validateFolders(this.snapshot());return this.snapshot();
   });
  }
  migrate(input:any){
-  const checked=decodeState(JSON.stringify({version:1,items:input.items,notes:input.notes}));
+  const checked=decodeState(JSON.stringify({version:1,items:input.items,notes:input.notes,folders:input.folders||[]}));validateFolders(checked);
   const feeds=Array.isArray(input.feeds)?input.feeds.slice(0,50):[];
-  const receipt=createHash('sha256').update(JSON.stringify({items:checked.items,notes:checked.notes,feeds})).digest('hex');
+  const receipt=createHash('sha256').update(JSON.stringify({items:checked.items,notes:checked.notes,folders:checked.folders,feeds})).digest('hex');
   return this.transaction(()=>{
    if(this.db.prepare('SELECT id FROM receipts WHERE id=?').get(receipt))return {added:0,...this.snapshot()};
    let added=0;
+   for(const folder of checked.folders||[]){const old=this.get('folder',folder.id);if(equal(old,folder))continue;if(old)throw new StoreError('备份文件夹与现有目录冲突，未导入任何资料；请核对后重试');this.put('folder',folder);added++;}
    for(const [kind,values] of [['item',checked.items],['note',checked.notes]] as [Kind,RecordData[]][]){for(const data of values){const old=this.get(kind,data.id);if(equal(old,data))continue;const copy=old?{...data,id:randomUUID(),title:(data.title+' · 迁移副本').slice(0,200)}:data;this.put(kind,copy);added++;}}
    for(const f of feeds){if(typeof f.url!=='string'||this.records('feed').some(x=>x.url===f.url))continue;this.put('feed',{id:randomUUID(),url:f.url,title:String(f.title||f.url).slice(0,300),enabled:Boolean(f.enabled),analyze:Boolean(f.analyze),nextRun:Date.now()+900000});added++;}
-   for(const kind of ['item','note','feed'] as Kind[])if(this.records(kind).length>(kind==='feed'?50:2000))throw new StoreError('合并后的资料超过数量限制');
-   this.db.prepare('INSERT INTO receipts(id) VALUES(?)').run(receipt);return {added,...this.snapshot()};
+   for(const kind of ['item','note','feed','folder'] as Kind[])if(this.records(kind).length>(kind==='feed'?50:2000))throw new StoreError('合并后的资料超过数量限制');
+   validateFolders(this.snapshot());this.db.prepare('INSERT INTO receipts(id) VALUES(?)').run(receipt);return {added,...this.snapshot()};
   });
  }
  enqueue(kind:Job['kind'],payload:any,itemId:string|null=null){

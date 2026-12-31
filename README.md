@@ -2,11 +2,15 @@
 
 *Turn what you save into what you know.*
 
-手机优先的 AI 个人知识库：收集文章与帖子，通过 AI 摘要、分类建议和带引用的问答，把收藏转化为自己的理解。当前为本地单用户开发版本，包含 Web 界面、Node.js 后端、SQLite 存储及浏览器剪藏扩展。
+手机优先的 AI 个人知识库：收集文章与帖子，通过 AI 摘要、分类建议和带引用的问答，把收藏转化为自己的理解。提供本机 SQLite 版本与基于 Supabase 的登录云端内测版本；两个版本的导入能力尚未完全对齐。
 
-**已接入可配置的 AI 摘要与问答、网页/文件/RSS 导入和后台任务。平台账号收藏同步、通用视频转录、语义检索及多资料草稿生成尚未实现。** 具体网站的正文读取受访问条件影响，不能保证全平台可用。
+**云端已有链接/正文收藏、浏览器扩展剪藏、AI 摘要与问答、AI 辅助笔记和多级文件夹推荐归档。Node 服务支持无需打开页面的后台任务；本机另有文件/RSS 导入。平台账号收藏同步、通用视频转录、语义检索及多资料草稿生成尚未实现。** 具体网站的正文读取受访问条件影响，不能保证全平台可用。详见[当前产品能力与缺口](docs/product-gap-audit.md)。
+
+多级目录支持 8 层，收藏与笔记共用。云端数据库按顺序应用 foundation migration、`supabase/cloud-runtime.sql`、`supabase/auth-runtime.sql`、`supabase/folders-runtime.sql`、`supabase/capture-runtime.sql`。已有项目仅应用缺失的增量脚本，不要重复执行基础建表脚本。当前连接项目已完成这些迁移。扩展连接见[收集说明](docs/quick-capture.md)。
 
 ## 产品需求
+
+公网内测部署：[Render 部署说明](docs/render-deployment.md)。仓库已提供免费实例的 `render.yaml`；这不代表已完成公网部署。免费实例会休眠，后台任务在服务运行时处理。
 
 - [产品需求文档 PRD v0.1](docs/拾知-产品需求文档-PRD-v0.1.md)：产品边界、AI 工作流、Query 处理、调用预算与验收标准。
 - [Query 评测种子集](docs/拾知-Query评测种子集-v0.1.md)：24 条待执行案例及原创测试材料。

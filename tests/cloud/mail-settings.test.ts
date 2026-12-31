@@ -1,0 +1,6 @@
+import {it,expect} from 'vitest';
+import {buildMailSettings} from '../../src/cloud/mail-settings.js';
+const env={LORENEST_SMTP_ACCOUNT:'careerpilot@163.com',LORENEST_SMTP_AUTHORIZATION_CODE:'test-secret-only'};
+it('keeps the SMTP account but brands both messages as LoreNest',async()=>{const s=await buildMailSettings(env);expect(s.smtp_user).toBe('careerpilot@163.com');expect(s.smtp_sender_name).toBe('LoreNest 拾知');expect(s.mailer_subjects_confirmation).toBe('【LoreNest】你的注册验证码');expect(s.mailer_subjects_recovery).toBe('【LoreNest】你的密码重置验证码');expect(s.mailer_templates_confirmation_content).toContain('{{ .Token }}');expect(s.mailer_templates_recovery_content).not.toContain('CareerPilot');});
+it('requires confirmation and configures real expiry and resend limits',async()=>{const s=await buildMailSettings(env);expect(s.mailer_autoconfirm).toBe(false);expect(s.mailer_otp_exp).toBe(600);expect(s.mailer_otp_length).toBe(6);expect(s.smtp_max_frequency).toBe(60);expect(s.smtp_port).toBe('465');expect(s.smtp_host).toBe('smtp.163.com');});
+it('fails closed without SMTP authorization code',async()=>{await expect(buildMailSettings({LORENEST_SMTP_ACCOUNT:'careerpilot@163.com'})).rejects.toThrow('SMTP');});

@@ -1,3 +1,4 @@
+import {validateFolder} from './folders.js';
 export const platformNames = {xiaohongshu:'小红书',bilibili:'哔哩哔哩',wechat:'微信公众号',web:'网页'};
 export const topics = ['全部','AI 学习','产品思考','内容创作','未分类'];
 export const storageKey = 'shizhi-prototype-v1';
@@ -21,7 +22,7 @@ export function createItem(input, topic='未分类') {
   const url=validUrl(urls[0]); const platform=platformOf(url.hostname.toLowerCase().replace(/\.$/,''));
   return {id:crypto.randomUUID(),url:url.href,title:platformNames[platform]+'收藏',platform,topic,body:'',note:'',demo:false,createdAt:new Date().toISOString()};
 }
-function identity(item) {
+export function identity(item) {
   const url=validUrl(item.url);
   if(item.platform==='bilibili' && url.pathname.match(/\/video\/(BV[\w]+)/i)) return 'bili:'+url.pathname.match(/\/video\/(BV[\w]+)/i)[1];
   if(item.platform==='xiaohongshu' && url.pathname.match(/\/(?:explore|discovery\/item)\/([a-z0-9]+)/i)) return 'xhs:'+url.pathname.match(/\/(?:explore|discovery\/item)\/([a-z0-9]+)/i)[1];
@@ -37,7 +38,7 @@ export function matchingEvidence(items,question,scope='all') {
   return items.filter(i=>scope==='all'||i.id===scope).flatMap(i=>(i.body||'').split(/\n+/).filter(Boolean).map(text=>({id:i.id,title:i.title,text,score:terms.reduce((sum,t)=>sum+(text.toLowerCase().includes(t)?t.length:0),0)})))
     .filter(e=>e.score>0).sort((a,b)=>b.score-a.score).slice(0,5).map(({score,...entry})=>entry);
 }
-export function encodeState(state) {return JSON.stringify({version:1,items:state.items,notes:state.notes});}
+export function encodeState(state) {return JSON.stringify({version:1,items:state.items,notes:state.notes,...(state.folders?{folders:state.folders}:{})});}
 export function decodeState(raw) {
   const s=JSON.parse(raw);
   if(s.version!==1 || !Array.isArray(s.items)||s.items.length>2000||!Array.isArray(s.notes)||s.notes.length>2000) throw new Error('本机数据格式无法读取');
@@ -51,7 +52,14 @@ export function decodeState(raw) {
     if(i.tags!==undefined&&(!Array.isArray(i.tags)||i.tags.length>6||i.tags.some(t=>typeof t!=='string'||t.length>24)))throw new Error('标签格式无法读取');
   }
   for(const n of s.notes) if(!n || ['id','title','body','createdAt'].some(k=>typeof n[k]!=='string')||n.body.length>100000) throw new Error('笔记格式无法读取');
-  return {items:s.items,notes:s.notes};
+  for(const n of s.notes){
+    if(n.title.length>200||(n.topic!==undefined&&(typeof n.topic!=='string'||n.topic.length>24)))throw new Error('笔记分类格式不正确');
+    if(n.summary!==undefined&&(typeof n.summary!=='string'||n.summary.length>2000))throw new Error('笔记摘要格式不正确');
+    if(n.tags!==undefined&&(!Array.isArray(n.tags)||n.tags.length>6||n.tags.some(t=>typeof t!=='string'||!t.trim()||t.length>24)))throw new Error('笔记标签格式不正确');
+  }
+  const folders=s.folders||[];if(!Array.isArray(folders)||folders.length>200)throw new Error('文件夹格式不正确');folders.forEach(validateFolder);
+  for(const r of [...s.items,...s.notes])if(r.folderId!=null&&(typeof r.folderId!=='string'||!r.folderId||r.folderId.length>200))throw new Error('文件夹编号不正确');
+  return {items:s.items,notes:s.notes,...(s.folders?{folders}:{})};
 }
 export function exportMarkdown(item) {
   return `# ${item.title}\n\n来源：${item.url}\n分类：${item.topic}\n材料：${item.demo?'演示资料':'用户提供'}\n\n${item.body||'尚未取得正文'}\n\n## 我的想法\n\n${item.note||'暂无记录'}\n`;
@@ -73,3 +81,6 @@ export function commitState(storage, expectedRaw, next) {
 export function currentEvidence(entries,items) {
   return entries.filter(e=>items.some(i=>i.id===e.id && i.body.split(/\n+/).includes(e.text)));
 }
+
+export function knowledgeTopics(state){return ['全部',...new Set([...state.items,...(state.notes||[])].map(i=>i.topic?.trim()||'未分类'))].sort((a,b)=>a==='全部'?-1:b==='全部'?1:a==='未分类'?1:b==='未分类'?-1:a.localeCompare(b,'zh-CN'));}
+export function knowledgeSources(state){return [...state.items,...(state.notes||[]).map(n=>({...n,id:'note:'+n.id,kind:'note',noteId:n.id,demo:false,url:'个人笔记',coverage:'original'}))];}

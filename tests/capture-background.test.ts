@@ -1,4 +1,9 @@
 import {it,expect,vi} from 'vitest';
+it('does not switch collection credentials while an old account has pending clips',async()=>{
+ let handler:any;const oldToken='lnc_'+'A'.repeat(43),nextToken='lnc_'+'B'.repeat(43);let data:any={endpoint:'https://lorenest.example',token:oldToken,pending:[{endpoint:'https://lorenest.example',payload:{requestId:'pending-001'}}]};
+ vi.stubGlobal('chrome',{storage:{local:{get:async()=>structuredClone(data),set:async(value:any)=>{data={...data,...structuredClone(value)};}}},action:{onClicked:{addListener:()=>{}}},runtime:{id:'test',getURL:(p:string)=>'chrome-extension://test/'+p,onMessage:{addListener:(fn:any)=>handler=fn}}});
+ try{vi.resetModules();await import('../browser-extension/background.js');const msg=(token:string)=>new Promise<any>(resolve=>handler({type:'settings',endpoint:data.endpoint,token,analyze:true},{id:'test',url:'chrome-extension://test/options.html'},resolve));expect((await msg(nextToken)).ok).toBe(false);expect(data.token).toBe(oldToken);expect(data.pending).toHaveLength(1);expect((await msg(oldToken)).ok).toBe(true);data.pending=[];expect((await msg(nextToken)).ok).toBe(true);}finally{vi.unstubAllGlobals();vi.resetModules();}
+});
 it('lets users remove a permanently failed entry and send the remaining queue',async()=>{
  const payload=(requestId:string)=>({requestId,url:'https://example.org/'+requestId});
  let data:any={endpoint:'http://127.0.0.1:4173',token:'test',pending:[{endpoint:'http://127.0.0.1:4173',payload:payload('failed')},{endpoint:'http://127.0.0.1:4173',payload:payload('valid')}]};

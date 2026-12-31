@@ -1,0 +1,6 @@
+import {it,expect} from 'vitest';
+import {KnowledgeStore} from '../../src/library/store.js';
+const folder={id:'a',name:'学习',parentId:null};
+const note={id:'n',title:'笔记',body:'原文保留',createdAt:'now',folderId:'a'};
+it('roundtrips a folder-aware backup and preserves folder relationships',()=>{const first=new KnowledgeStore(':memory:'),second=new KnowledgeStore(':memory:');try{first.mutate([{kind:'folder',id:'a',before:null,after:folder},{kind:'note',id:'n',before:null,after:note}]);second.migrate(first.snapshot());expect(second.snapshot().folders).toEqual([folder]);expect(second.snapshot().notes).toEqual([note]);expect(second.migrate(first.snapshot()).added).toBe(0);}finally{first.close();second.close();}});
+it('rolls back orphan creation and keeps existing records on a failed backup merge',()=>{const store=new KnowledgeStore(':memory:');try{expect(()=>store.mutate([{kind:'note',id:'n',before:null,after:note}])).toThrow(/不存在/);expect(store.snapshot().notes).toEqual([]);store.put('folder',folder);expect(()=>store.migrate({folders:[{...folder,name:'不同名称'}],items:[],notes:[note]})).toThrow(/冲突/);expect(store.snapshot().folders).toEqual([folder]);expect(store.snapshot().notes).toEqual([]);}finally{store.close();}});

@@ -1,9 +1,11 @@
+import {animatePaper} from './motion.js';
+import {captureRequest} from './capture-api.js';
 import {libraryRequest} from './library-client.js';
 import {createItem,addItem} from './model.js';
 export async function importRequest(route,payload){const response=await fetch('/api/import/'+route,{method:'POST',headers:{'Content-Type':'application/json','X-Shizhi-Request':'1'},body:JSON.stringify(payload),signal:AbortSignal.timeout(route==='file'?60000:20000)});const data=await response.json();if(!response.ok)throw new Error(data.error||'导入失败');return data;}
 const $=s=>document.querySelector(s),node=(tag,text,cls)=>{const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n;};
 const cache=new Map();let imageQueue=Promise.resolve();
-export function coverNode(item){const box=node('div','', 'cover-box');if(!item.cover){const art=document.createElement('img');art.src='/assets/reading-atlas.png';art.alt='';art.loading='lazy';box.classList.add('illustrated-cover');box.append(art,node('span','拾知 · 文摘','cover-caption'));return box;}
+export function coverNode(item){const box=node('div','', 'cover-box');if(!item.cover){const art=document.createElement('img');art.src='/assets/lorenest-reading.webp';art.alt='';art.loading='lazy';box.classList.add('illustrated-cover');box.append(art,node('span','默认插画','cover-caption'));return box;}
  const image=document.createElement('img');image.alt='';image.loading='lazy';image.decoding='async';box.append(image);box.classList.add('has-cover');
  image.onerror=()=>{box.replaceChildren(node('span',item.title.slice(0,38),'cover-title'));box.classList.remove('has-cover');};
  if(item.cover.startsWith('data:image/')){image.src=item.cover;return box;}
@@ -11,12 +13,41 @@ export function coverNode(item){const box=node('div','', 'cover-box');if(!item.c
  cache.get(item.cover).then(data=>{if(!image.isConnected)return;if(data)image.src=data.data;else image.onerror();});return box;
 }
 export function setupImports({getState,acceptSnapshot,refresh,toast,openDetail}){
- let sending=false,lastSnapshot={feeds:[],jobs:[]};
+ let sending=false,lastSnapshot={feeds:[],jobs:[]},currentCapture=null,pendingCapture=null,capturing=false,printedCapture=null;
+ const quickForm=$('#quick-capture-form'),quickInput=$('#quick-link'),quickSubmit=$('#quick-submit');
+ function renderCapture(snapshot){
+  if(!currentCapture)return;
+  const item=(snapshot.items||[]).find(i=>i.id===currentCapture.itemId);
+  const job=(snapshot.jobs||[]).find(j=>j.id===currentCapture.jobId);
+  $('#quick-result').hidden=false;
+  const working=job&&['queued','running','retry'].includes(job.status);
+  $('#quick-result').classList.toggle('is-working',!!working);
+  $('#quick-status').textContent=currentCapture.duplicate?'已在你的知识库中，保留已有内容。':!job?'已收下，正在读取内容…':job.status==='done'?'收藏完成 · '+job.message:job.status==='needs_input'?'链接已保存 · '+job.message:job.status==='failed'?'链接已保存，整理未完成，可在收藏详情中重试。':job.status==='cancelled'?'整理已取消，已获取的内容仍保留。':job.status==='retry'?'链接已保存，稍后重试解析。':'正在读取内容并整理…';
+  $('#quick-title').textContent=item?.title||'';
+  $('#quick-summary').textContent=item?.summary|| (item?.body?item.body.slice(0,180):'');
+  const tags=$('#quick-tags');tags.replaceChildren();for(const tag of item?.tags||[])tags.append(node('span',tag,'tag'));
+  $('#quick-view').hidden=!item;
+  if(item&&(job?.status==='done'||currentCapture.duplicate)&&printedCapture!==currentCapture.itemId){printedCapture=currentCapture.itemId;animatePaper($('#quick-result'));}
+  $('#quick-view').textContent=job?.status==='needs_input'?'补充正文':'查看收藏';
+ }
+ $('#quick-view').onclick=()=>{if(!currentCapture)return;$('#import-dialog').close();openDetail(currentCapture.itemId);};
+ quickForm.onsubmit=async event=>{
+  event.preventDefault();if(capturing)return;
+  const text=quickInput.value.trim();
+  try{createItem(text);}catch(e){$('#quick-result').hidden=false;$('#quick-status').textContent=e.message;return;}
+  const analyze=$('#quick-ai').checked;
+  if(!pendingCapture||pendingCapture.text!==text||pendingCapture.analyze!==analyze)pendingCapture={requestId:crypto.randomUUID(),text,analyze};
+  capturing=true;quickSubmit.disabled=true;quickInput.readOnly=true;$('#quick-ai').disabled=true;quickSubmit.textContent='正在收下…';
+  currentCapture=null;$('#quick-result').hidden=false;$('#quick-status').textContent='正在提交链接…';$('#quick-title').textContent='';$('#quick-summary').textContent='';$('#quick-tags').replaceChildren();$('#quick-view').hidden=true;
+  try{currentCapture=await captureRequest('',pendingCapture);pendingCapture=null;quickInput.value='';renderCapture(getState());await refresh();renderCapture(getState());}
+  catch(e){$('#quick-status').textContent=e.message+'，输入已保留，可重试。';}
+  finally{capturing=false;quickSubmit.disabled=false;quickInput.readOnly=false;$('#quick-ai').disabled=false;quickSubmit.textContent=currentCapture?'继续收藏':'解析并收藏';}
+ };
  const labels={queued:'排队中',running:'处理中',retry:'等待重试',done:'已完成',needs_input:'待补充',failed:'失败',cancelled:'已取消'};
  async function action(path,payload){const result=await libraryRequest(path,payload);acceptSnapshot(result);render(result);return result;}
  const button=(label,fn)=>{const b=node('button',label,'secondary');b.type='button';b.onclick=async()=>{b.disabled=true;try{await fn();}catch(e){toast(e.message);}finally{b.disabled=false;}};return b;};
  function render(snapshot=getState()){
-  lastSnapshot=snapshot;const feeds=$('#feed-list');feeds.replaceChildren();
+  lastSnapshot=snapshot;renderCapture(snapshot);const feeds=$('#feed-list');feeds.replaceChildren();
   for(const f of snapshot.feeds||[]){const row=node('div','','feed-row'),info=node('div');info.append(node('b',f.title||f.url),node('small',f.error||(f.checked?'上次检查 '+new Date(f.checked).toLocaleString():'等待首次检查')));
    const enabled=document.createElement('input');enabled.type='checkbox';enabled.checked=f.enabled;enabled.setAttribute('aria-label','自动更新 '+f.title);enabled.onchange=async()=>{try{await action('feed',{action:'toggle',id:f.id,enabled:enabled.checked});}catch(e){enabled.checked=!enabled.checked;toast(e.message);}};
    row.append(info,enabled,button('刷新',()=>action('feed',{action:'refresh',id:f.id})),button('移除',()=>action('feed',{action:'remove',id:f.id})));feeds.append(row);
@@ -24,7 +55,7 @@ export function setupImports({getState,acceptSnapshot,refresh,toast,openDetail})
   if(!(snapshot.feeds||[]).length)feeds.append(node('p','还没有订阅源。支持 RSS、Atom 和 OPML。','help'));
   const jobs=snapshot.jobs||[],active=jobs.filter(j=>['queued','running','retry'].includes(j.status));
   $('#import-stop').hidden=!active.some(j=>j.status==='queued'||j.status==='retry');
-  $('#import-progress').textContent=active.length?`${active.length} 个后台任务处理中。可以关闭网页；本机服务需保持运行。`:'后台任务已保存。服务运行时会继续整理和检查订阅。';
+  $('#import-progress').textContent=snapshot.cloud?(active.length?`${active.length} 个任务待完成。中断后，下次打开知识库继续。`:'云端任务已保存。'):active.length?`${active.length} 个后台任务处理中。可以关闭网页；本机服务需保持运行。`:'后台任务已保存。服务运行时会继续整理和检查订阅。';
   const list=$('#import-results');list.replaceChildren();
   for(const j of jobs.slice(0,100)){const row=node('div','','import-result'),text=node('div');text.append(node('b',j.title||'导入任务'),node('small',(labels[j.status]||j.status)+' · '+j.message));const controls=node('div','','task-actions');
    if(j.itemId&&(snapshot.items||[]).some(i=>i.id===j.itemId))controls.append(button('查看',()=>openDetail(j.itemId)));
@@ -34,7 +65,7 @@ export function setupImports({getState,acceptSnapshot,refresh,toast,openDetail})
   }
  }
  async function submit(fn){if(sending)return;sending=true;$('#import-start').disabled=true;$('#import-files').disabled=true;try{await fn();toast('已交给后台处理，关闭网页后仍会继续');}catch(e){toast(e.message);}finally{sending=false;$('#import-start').disabled=false;$('#import-files').disabled=false;}}
- function open(){ $('#import-dialog').showModal();render();$('#import-links').focus();void refresh();}
+ function open(){ $('#import-dialog').showModal();render();quickInput.focus();void refresh();}
  document.querySelectorAll('[data-import]').forEach(b=>b.onclick=open);
  $('#import-start').onclick=()=>submit(async()=>{
   const urls=[...new Set(($('#import-links').value.match(/https?:\/\/[^\s<>"\[\]，。；！、（）]+/gi)||[]).map(u=>u.replace(/[)）]+$/,'')))];
