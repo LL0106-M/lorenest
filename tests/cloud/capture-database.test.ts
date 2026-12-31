@@ -1,6 +1,7 @@
 import {it,expect,beforeAll,afterAll,vi} from 'vitest';
 import {PGlite} from '@electric-sql/pglite';
 import {readFile} from 'node:fs/promises';
+import {existsSync} from 'node:fs';
 import {prepareCapture} from '../../src/cloud/input.js';
 import {createDispatcher} from '../../src/cloud/dispatcher.js';
 let db:PGlite;
@@ -11,6 +12,22 @@ const cloud=(owner:string,operation:string,p:any={})=>rpc('ln_cloud_command',own
 const input=(requestId='capture-one',url='https://example.org/a')=>prepareCapture({requestId,url,title:'剪藏测试',body:'一段用户主动收集的网页正文。',kind:'page',analyze:true});
 beforeAll(async()=>{db=new PGlite();await db.exec(`create role anon;create role authenticated;create role service_role bypassrls;create schema auth;create table auth.users(id uuid primary key);create function auth.uid() returns uuid language sql stable as $$select null::uuid$$;insert into auth.users values('${a}'),('${b}');`);for(const file of ['supabase/migrations/202612300001_lorenest_foundation.sql','supabase/cloud-runtime.sql','supabase/folders-runtime.sql','supabase/capture-runtime.sql'])await db.exec(await readFile(file,'utf8'));},60000);
 afterAll(async()=>db?.close());
+it('completes an existing link-only capture from a browser clip atomically and idempotently',async()=>{
+ if(existsSync('supabase/clip-runtime.sql'))await db.exec(await readFile('supabase/clip-runtime.sql','utf8'));
+ const url='https://www.xiaohongshu.com/explore/abc123';
+ const old=prepareCapture({requestId:'link-before-clip',url,analyze:false});old.item.note='我的想法';
+ const receipt=await cloud(b,'capture',old);
+ const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6J9sAAAAASUVORK5CYII=';
+ const clip=prepareCapture({requestId:'full-browser-clip',url,title:'真正的笔记',body:'在浏览器里读取的正文',images:[png],kind:'page',analyze:true});
+ const result=await cloud(b,'capture',clip);
+ expect(result).toMatchObject({itemId:receipt.itemId,duplicate:false,enriched:true});expect(await cloud(b,'capture',clip)).toEqual(result);
+ const state=await cloud(b,'snapshot');expect(state.items).toHaveLength(1);expect(state.items[0]).toMatchObject({id:receipt.itemId,title:'真正的笔记',body:'在浏览器里读取的正文',images:[png],note:'我的想法'});
+ expect(state.jobs.filter((j:any)=>j.status==='queued')).toHaveLength(1);expect(state.jobs.find((j:any)=>j.id===receipt.jobId).status).toBe('cancelled');
+ const edited={...state.items[0],body:'我的编辑'};await cloud(b,'mutate',{changes:[{kind:'item',id:receipt.itemId,before:state.items[0],after:edited,source_key:old.source_key}]});
+ await cloud(b,'capture',prepareCapture({requestId:'another-clip',url,body:'不能覆盖已有编辑',kind:'page'}));expect((await cloud(b,'snapshot')).items[0].body).toBe('我的编辑');
+ // Keep the other tests' owner fixtures empty.
+ await cloud(b,'mutate',{changes:[{kind:'item',id:receipt.itemId,before:edited,after:null}]});
+});
 it('issues owner-scoped devices without disclosing hashes in listings',async()=>{device=await cmd(a,'issue',{label:'Chrome',hash});expect((await cmd(a,'list')).devices[0]).toMatchObject({id:device.id,label:'Chrome'});expect(JSON.stringify(await cmd(a,'list'))).not.toContain(hash);expect((await cmd(b,'list')).devices).toEqual([]);});
 it('captures and deduplicates retries atomically in the device owner library',async()=>{const p={deviceId:device.id,hash,capture:input()};const receipt=await cmd(a,'capture',p);expect(await cmd(a,'capture',p)).toEqual(receipt);expect((await cloud(a,'snapshot')).items[0].body).toContain('主动收集');expect((await cloud(a,'snapshot')).jobs).toHaveLength(1);expect((await cloud(b,'snapshot')).items).toEqual([]);await expect(cmd(b,'capture',p)).rejects.toThrow(/无效或已撤销/);await expect(cmd(a,'capture',{...p,capture:input('capture-one','https://example.org/other')})).rejects.toThrow(/编号/);});
 it('isolates device receipt IDs from normal web capture IDs',async()=>{await cloud(a,'capture',input('capture-one','https://example.org/web'));expect((await cloud(a,'snapshot')).items).toHaveLength(2);});

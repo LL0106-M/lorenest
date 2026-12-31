@@ -8,6 +8,10 @@ import {attachImages} from '../../src/cloud/image-attachment.js';
 import {prepareCapture} from '../../src/cloud/input.js';
 const url='https://www.xiaohongshu.com/discovery/item/abc123?xsec_token=a_b&xsec_source=pc_share';
 const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6J9sAAAAASUVORK5CYII=';
+it('identifies the actual rednote login-error redirect instead of reporting an empty article',()=>{
+ const page=parsePage('<title>小红书</title><div id="app"></div>','https://www.rednote.com/website-login/error');
+ expect(page.message).toContain('登录');expect(page.message).toContain('扩展');expect(page.body).toBe('');expect(page.cover).toBe('');expect(page.title).toBe('');
+});
 it('preserves escaped share parameters, original address and supplied title',()=>{
  const item=createItem('12 【阅读笔记 - 作者 | 小红书】 [原文]('+url.replaceAll('_','\\_')+')');
  expect(item.url).toBe(url);expect(item.originalUrl).toBe(url);expect(item.title).toBe('阅读笔记');

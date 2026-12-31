@@ -15,7 +15,7 @@ export async function processOne(store:CloudStore,ai:AiService=createAiService()
    const data=await readLink(item.url);const before=expected();
    const genericXhs=item.platform==='xiaohongshu'&&['小红书','小红书收藏','www.xiaohongshu.com','xiaohongshu.com'].includes(item.title);
    const title=data.coverage!=='link_only'&&data.title&&data.title!=='小红书'?data.title:genericXhs?'小红书笔记（待读取）':item.title;
-   if(!await store.command('stage',{...base,expected:before,patch:{...data,title,images:item.images?.length?item.images:data.images||[],imageCount:item.images?.length||data.imageCount||0,cover:item.images?.length?item.cover:data.cover,url:item.originalUrl||item.url,originalUrl:item.originalUrl||item.url,resolvedUrl:data.url}}))return;
+   if(!await store.command('stage',{...base,expected:before,patch:{...data,title,images:item.images?.length?item.images:data.images||[],imageCount:item.images?.length?Math.max(item.images.length,item.imageCount||0):data.imageCount||0,cover:item.images?.length?item.cover:data.cover,url:item.originalUrl||item.url,originalUrl:item.originalUrl||item.url,resolvedUrl:data.url}}))return;
    item=await store.item(job.item_id);if(!item)return;
    if(!item.body.trim()&&!item.images?.length){await finish('needs_input',item.message||'未取得正文或配图，请用浏览器扩展收集或补入原图');return;}
   }

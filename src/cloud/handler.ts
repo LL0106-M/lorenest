@@ -30,7 +30,7 @@ export function createCloudHandler(runtime:Runtime){
     if(route!=='/api/capture'||req.method!=='POST')throw new CloudError('设备凭证仅可收集内容，不能读取知识库或调用 AI',403);
     if(origin&&!extensionOrigin(origin))throw new CloudError('不接受外部网页的设备请求',403);
     const device=await authenticateDevice(clients.admin,req.headers.get('authorization')!,c);
-    const capture=prepareCapture(await readBody(req,700000));
+    const capture=prepareCapture(await readBody(req,1600000));
     const result=await deviceCommand(clients.admin,device.owner,'capture',{deviceId:device.deviceId,hash:device.hash,capture});
     wake(makeStore(device.owner));return json(result,202,cors);
    }

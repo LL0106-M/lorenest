@@ -20,6 +20,10 @@ function text(html:string){const {document}=parseHTML('<html><body>'+html+'</bod
 function empty(url:string):Imported{return {url,title:new URL(url).hostname,body:'',cover:'',author:'',publishedAt:'',status:'needs_input',coverage:'link_only',provenance:'web',message:'仅保存链接，尚未取得正文'};}
 export function parsePage(html:string,url:string):Imported{
  const item=empty(url);const {document}=parseHTML(html);
+ const pageUrl=new URL(url);
+ if(/(^|\.)(rednote|xiaohongshu)\.com$/.test(pageUrl.hostname)&&/^\/(website-login|login)(\/|$)/.test(pageUrl.pathname)){
+  item.title='';item.message='小红书将访问跳转到了登录或验证页面，尚未读取到这篇笔记的正文和图片。请在能看到笔记的浏览器中使用 LoreNest 扩展收集图文。';return item;
+ }
  const meta=(key:string)=>document.querySelector(`meta[property="${key}"],meta[name="${key}"]`)?.getAttribute('content')||'';
  item.title=(meta('og:title')||document.querySelector('title')?.textContent||document.querySelector('h1')?.textContent||item.title).trim().slice(0,200);
  item.cover=coverRef(meta('og:image')||meta('twitter:image'),url);

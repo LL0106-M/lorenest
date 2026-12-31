@@ -1,5 +1,6 @@
 import {capturePage} from './capture-page.js';
 import {normalizeEndpoint,sendCapture} from './client.js';
+import {collectImages} from './collect-images.js';
 
 let chain=Promise.resolve();
 const serial=fn=>{const next=chain.then(fn);chain=next.catch(()=>{});return next;};
@@ -11,6 +12,8 @@ async function flush(){
  while(pending.length){
   if(pending[0].endpoint!==base)throw new Error('待发送内容属于另一个服务地址，请恢复原地址，或在设置中清空待发送内容');
   await badge('…','正在收下…');
+  pending[0].payload=await collectImages(pending[0].payload);
+  await chrome.storage.local.set({pending});
   const result=await sendCapture(base,token,pending[0].payload);
   pending.shift();await chrome.storage.local.set({pending});sent++;
   await badge('✓',result.message);

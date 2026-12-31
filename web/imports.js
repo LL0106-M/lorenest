@@ -27,6 +27,7 @@ export function setupImports({getState,acceptSnapshot,refresh,toast,openDetail})
   $('#quick-status').textContent=currentCapture.duplicate?'已在你的知识库中，保留已有内容。':!job?'已收下，正在读取内容…':job.status==='done'?'收藏完成 · '+job.message:job.status==='needs_input'?job.message:job.status==='failed'?'链接已保存，整理未完成，可在收藏详情中重试。':job.status==='cancelled'?'整理已取消，已获取的内容仍保留。':job.status==='retry'?'链接已保存，稍后重试解析。':'正在读取内容并整理…';
   $('#quick-title').textContent=item?.title||'';
   const source=$('#quick-source');source.hidden=!item?.url;if(item?.url)source.href=item.originalUrl||item.url;
+  $('#quick-clip').hidden=!(globalThis.window?.lorenestCloud&&item?.platform==='xiaohongshu'&&job?.status==='needs_input');
   $('#quick-summary').textContent=item?.summary|| (item?.body?item.body.slice(0,180):'');
   const tags=$('#quick-tags');tags.replaceChildren();for(const tag of item?.tags||[])tags.append(node('span',tag,'tag'));
   $('#quick-view').hidden=!item;
@@ -42,7 +43,7 @@ export function setupImports({getState,acceptSnapshot,refresh,toast,openDetail})
   const files=Array.from($('#quick-images')?.files||[]);const fileKey=files.map(f=>f.name+':'+f.size+':'+f.lastModified).join('|');
   if(!pendingCapture||pendingCapture.text!==text||pendingCapture.analyze!==analyze||pendingCapture.fileKey!==fileKey)pendingCapture={requestId:crypto.randomUUID(),text,analyze,fileKey};
   capturing=true;quickSubmit.disabled=true;quickInput.readOnly=true;$('#quick-ai').disabled=true;quickSubmit.textContent='正在收下…';
-  currentCapture=null;$('#quick-source').hidden=true;$('#quick-result').hidden=false;$('#quick-status').textContent='正在提交链接…';$('#quick-title').textContent='';$('#quick-summary').textContent='';$('#quick-tags').replaceChildren();$('#quick-view').hidden=true;
+  currentCapture=null;$('#quick-source').hidden=true;$('#quick-clip').hidden=true;$('#quick-result').hidden=false;$('#quick-status').textContent='正在提交链接…';$('#quick-title').textContent='';$('#quick-summary').textContent='';$('#quick-tags').replaceChildren();$('#quick-view').hidden=true;
   try{if(!pendingCapture.images)pendingCapture.images=await readImageFiles(files);const {fileKey:ignored,...payload}=pendingCapture;currentCapture=await captureRequest('',payload);if(currentCapture.duplicate&&payload.images.length)currentCapture=await libraryRequest('attach-images',{id:currentCapture.itemId,images:payload.images,analyze});pendingCapture=null;quickInput.value='';$('#quick-images').value='';renderCapture(getState());await refresh();renderCapture(getState());}
   catch(e){$('#quick-status').textContent=e.message+'，输入已保留，可重试。';}
   finally{capturing=false;quickSubmit.disabled=false;quickInput.readOnly=false;$('#quick-ai').disabled=false;quickSubmit.textContent=currentCapture?'继续收藏':'解析并收藏';}
