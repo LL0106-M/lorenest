@@ -20,11 +20,11 @@ export function setupImports({getState,acceptSnapshot,refresh,toast,openDetail})
  function renderCapture(snapshot){
   if(!currentCapture)return;
   const item=(snapshot.items||[]).find(i=>i.id===currentCapture.itemId);
-  const job=(snapshot.jobs||[]).find(j=>j.id===currentCapture.jobId);
+  const job=(snapshot.jobs||[]).find(j=>j.id===currentCapture.jobId)||(snapshot.jobs||[]).find(j=>j.itemId===currentCapture.itemId);
   $('#quick-result').hidden=false;
   const working=job&&['queued','running','retry'].includes(job.status);
   $('#quick-result').classList.toggle('is-working',!!working);
-  $('#quick-status').textContent=currentCapture.duplicate?'已在你的知识库中，保留已有内容。':!job?'已收下，正在读取内容…':job.status==='done'?'收藏完成 · '+job.message:job.status==='needs_input'?job.message:job.status==='failed'?'链接已保存，整理未完成，可在收藏详情中重试。':job.status==='cancelled'?'整理已取消，已获取的内容仍保留。':job.status==='retry'?'链接已保存，稍后重试解析。':'正在读取内容并整理…';
+  $('#quick-status').textContent=currentCapture.duplicate&&(!job||job.status==='done')?'已在你的知识库中，保留已有内容。':!job?'已收下，正在读取内容…':job.status==='done'?'收藏完成 · '+job.message:job.status==='needs_input'?job.message:job.status==='failed'?'链接已保存，整理未完成，可在收藏详情中重试。':job.status==='cancelled'?'整理已取消，已获取的内容仍保留。':job.status==='retry'?'链接已保存，稍后重试解析。':'正在读取内容并整理…';
   $('#quick-title').textContent=item?.title||'';
   const source=$('#quick-source');source.hidden=!item?.url;if(item?.url)source.href=item.originalUrl||item.url;
   $('#quick-clip').hidden=!(globalThis.window?.lorenestCloud&&item?.platform==='xiaohongshu'&&job?.status==='needs_input');

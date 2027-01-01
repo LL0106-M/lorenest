@@ -14,6 +14,7 @@ beforeAll(async()=>{db=new PGlite();await db.exec(`create role anon;create role 
 afterAll(async()=>db?.close());
 it('completes an existing link-only capture from a browser clip atomically and idempotently',async()=>{
  if(existsSync('supabase/clip-runtime.sql'))await db.exec(await readFile('supabase/clip-runtime.sql','utf8'));
+ if(existsSync('supabase/clip-images-runtime.sql'))await db.exec(await readFile('supabase/clip-images-runtime.sql','utf8'));
  const url='https://www.xiaohongshu.com/explore/abc123';
  const old=prepareCapture({requestId:'link-before-clip',url,analyze:false});old.item.note='我的想法';
  const receipt=await cloud(b,'capture',old);
@@ -27,6 +28,47 @@ it('completes an existing link-only capture from a browser clip atomically and i
  await cloud(b,'capture',prepareCapture({requestId:'another-clip',url,body:'不能覆盖已有编辑',kind:'page'}));expect((await cloud(b,'snapshot')).items[0].body).toBe('我的编辑');
  // Keep the other tests' owner fixtures empty.
  await cloud(b,'mutate',{changes:[{kind:'item',id:receipt.itemId,before:edited,after:null}]});
+});
+it.each(['missing','failed'] as const)('repairs %s images without replacing text or personal metadata',async(imageState)=>{
+ const url='https://www.xiaohongshu.com/explore/textonly?xsec_token=original';
+ const old=prepareCapture({requestId:'text-before-images',url,title:'我的标题',body:'我编辑过的正文',kind:'page'});
+ Object.assign(old.item,{note:'个人想法',topic:'学习',originalUrl:url});
+ if(imageState==='failed')Object.assign(old.item,{images:['https://sns-img.xhscdn.com/unread.jpg'],imageReadStatus:'failed'});
+ old.requestId+='-'+imageState;
+ const first=await cloud(b,'capture',old);
+ const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6J9sAAAAASUVORK5CYII=';
+ const clip=prepareCapture({requestId:'images-after-text',url,title:'站点标题',body:'原站正文',images:[png],kind:'page',analyze:true});
+ clip.requestId+='-'+imageState;
+ try{
+  const result=await cloud(b,'capture',clip);
+  expect(result).toMatchObject({itemId:first.itemId,enriched:true,duplicate:false});
+  expect(await cloud(b,'capture',clip)).toEqual(result);
+  const state=await cloud(b,'snapshot');const saved=state.items.find((i:any)=>i.id===first.itemId);
+  expect(saved).toMatchObject({body:'我编辑过的正文',title:'我的标题',note:'个人想法',topic:'学习',url,originalUrl:url,images:[png],imageReadStatus:'pending'});
+  expect(state.jobs.filter((j:any)=>j.itemId===first.itemId&&j.status==='queued')).toHaveLength(1);
+  const again=await cloud(b,'capture',{...clip,requestId:'same-images-again-'+imageState});
+  expect(again.duplicate).toBe(true);
+  expect((await cloud(b,'snapshot')).jobs.filter((j:any)=>j.itemId===first.itemId&&j.status==='queued')).toHaveLength(1);
+  expect((await cloud(a,'snapshot')).items).toEqual([]);
+ }finally{
+  const saved=(await cloud(b,'snapshot')).items.find((i:any)=>i.id===first.itemId);
+  await cloud(b,'mutate',{changes:[{kind:'item',id:first.itemId,before:saved,after:null}]});
+ }
+});
+it.each(['pending','ready'])('does not replace %s images on recapture',async(status)=>{
+ const url='https://www.xiaohongshu.com/explore/keepimages';
+ const original=prepareCapture({requestId:'keep-images-'+status,url,body:'已有正文',images:['https://sns-img.xhscdn.com/original.jpg'],kind:'page'});
+ if(status==='ready')Object.assign(original.item,{imageReadStatus:'ready',imageText:'已有图片识别结果'});
+ const first=await cloud(b,'capture',original);
+ try{
+  const result=await cloud(b,'capture',prepareCapture({requestId:'replace-images-'+status,url,body:'新正文',images:['data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6J9sAAAAASUVORK5CYII='],kind:'page',analyze:true}));
+  expect(result.duplicate).toBe(true);
+  const state=await cloud(b,'snapshot');expect(state.items.find((i:any)=>i.id===first.itemId)).toEqual(original.item);
+  expect(state.jobs.filter((j:any)=>j.itemId===first.itemId)).toHaveLength(1);
+ }finally{
+  const saved=(await cloud(b,'snapshot')).items.find((i:any)=>i.id===first.itemId);
+  await cloud(b,'mutate',{changes:[{kind:'item',id:first.itemId,before:saved,after:null}]});
+ }
 });
 it('issues owner-scoped devices without disclosing hashes in listings',async()=>{device=await cmd(a,'issue',{label:'Chrome',hash});expect((await cmd(a,'list')).devices[0]).toMatchObject({id:device.id,label:'Chrome'});expect(JSON.stringify(await cmd(a,'list'))).not.toContain(hash);expect((await cmd(b,'list')).devices).toEqual([]);});
 it('captures and deduplicates retries atomically in the device owner library',async()=>{const p={deviceId:device.id,hash,capture:input()};const receipt=await cmd(a,'capture',p);expect(await cmd(a,'capture',p)).toEqual(receipt);expect((await cloud(a,'snapshot')).items[0].body).toContain('主动收集');expect((await cloud(a,'snapshot')).jobs).toHaveLength(1);expect((await cloud(b,'snapshot')).items).toEqual([]);await expect(cmd(b,'capture',p)).rejects.toThrow(/无效或已撤销/);await expect(cmd(a,'capture',{...p,capture:input('capture-one','https://example.org/other')})).rejects.toThrow(/编号/);});
