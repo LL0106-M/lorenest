@@ -22,7 +22,7 @@ export function parsePage(html:string,url:string):Imported{
  const item=empty(url);const {document}=parseHTML(html);
  const pageUrl=new URL(url);
  if(/(^|\.)(rednote|xiaohongshu)\.com$/.test(pageUrl.hostname)&&/^\/(website-login|login)(\/|$)/.test(pageUrl.pathname)){
-  item.title='';item.message='小红书将访问跳转到了登录或验证页面，尚未读取到这篇笔记的正文和图片。请在能看到笔记的浏览器中使用 LoreNest 扩展收集图文。';return item;
+  item.title='';item.message='小红书将访问跳转到了登录或验证页面，尚未读取到这篇笔记的正文和图片。手机可在收集页粘贴原链接并选择相册原图或截图，开启 AI 识别；电脑也可使用扩展。';return item;
  }
  const meta=(key:string)=>document.querySelector(`meta[property="${key}"],meta[name="${key}"]`)?.getAttribute('content')||'';
  item.title=(meta('og:title')||document.querySelector('title')?.textContent||document.querySelector('h1')?.textContent||item.title).trim().slice(0,200);
@@ -35,7 +35,7 @@ export function parsePage(html:string,url:string):Imported{
  const source=new URL(url);
  if(source.hostname==='xiaohongshu.com'||source.hostname.endsWith('.xiaohongshu.com')){
   const note=xhsPage(document as unknown as Document,url);
-  if(!note){item.title='';item.cover='';item.message='小红书未返回这篇笔记的可读内容。请用浏览器扩展收集已打开的笔记，或补入原图识别。';return item;}
+  if(!note){item.title='';item.cover='';item.message='小红书未返回这篇笔记的可读内容。手机可在收集页粘贴原链接并补入相册原图或截图识别；电脑也可使用扩展。';return item;}
   item.title=note.title.trim().slice(0,200);item.body=note.body.trim().slice(0,100000);item.author=note.author.slice(0,200);
   const images=[...new Set(note.images.map((v:string)=>coverRef(v,url)).filter(Boolean))];item.imageCount=images.length;item.images=images.slice(0,6);item.cover=item.images[0]||item.cover;
   item.status=item.body||item.images.length?'ready':'needs_input';item.coverage=item.body?'extracted':'images_only';item.message=item.images.length?'已取得笔记配图，图片内容尚待识别':'已取得笔记文字';return item;
