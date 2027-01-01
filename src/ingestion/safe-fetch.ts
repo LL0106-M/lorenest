@@ -30,11 +30,17 @@ function publicAddress(value: string): boolean {
 export function nodeTransport(url: URL, options: ConnectionOptions): Promise<WireResponse> {
   return new Promise((resolve, reject) => {
     const request = url.protocol === 'https:' ? https.request : http.request;
+    // XHS public share pages use a different, server-rendered mobile document.
+    // Request it directly without platform cookies; all address checks still apply.
+    const mobileShare = /(^|\.)(xiaohongshu\.com|xhslink\.com)$/.test(url.hostname);
+    const userAgent = mobileShare
+      ? 'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36'
+      : 'PersonalKnowledgeProbe/0.1';
     const req = request(url, {
       agent: false, signal: options.signal,
       family: options.family,
       lookup: (_hostname, _lookupOptions, callback) => callback(null, options.address, options.family),
-      headers: { 'accept-encoding': 'identity', 'user-agent': 'PersonalKnowledgeProbe/0.1', accept: 'text/html,text/plain,application/xhtml+xml' },
+      headers: { 'accept-encoding': 'identity', 'user-agent': userAgent, accept: 'text/html,text/plain,application/xhtml+xml' },
     }, res => {
       const headers = Object.fromEntries(Object.entries(res.headers).map(([key, value]) => [key, Array.isArray(value) ? value.join(',') : value]));
       const status = res.statusCode ?? 0;

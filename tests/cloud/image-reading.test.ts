@@ -57,6 +57,18 @@ it('marks incomplete image coverage and preserves the acquired text',async()=>{
 it('does not overwrite the shared title or original URL with a generic landing page',async()=>{
  const f=fixture([]);f.get().body='';f.get().title='用户提供的标题';await processOne(f.store,f.ai,async()=>({url:'https://www.xiaohongshu.com/',title:'小红书',body:'',cover:'',author:'',publishedAt:'',status:'needs_input',coverage:'link_only',provenance:'web',message:'页面受限'}));expect(f.get().title).toBe('用户提供的标题');expect(f.get().url).toBe(url);expect(f.commands.at(-1).p.message).toBe('页面受限');
 });
+it.each(['initial','setup'])('reads mobile %s state from the matching note without desktop selectors',kind=>{
+ const note={noteId:'abc123',title:'手机图文笔记',desc:'手机分享页的正文',user:{nickName:'测试作者'},imageList:[{url:'https://sns-webpic-qc.xhscdn.com/mobile.jpg'}]};
+ const state=kind==='initial'?{noteData:{data:{noteData:note}}}:{LAUNCHER_SSR_STORE_PAGE_DATA:{noteData:note}};
+ const marker=kind==='initial'?'__INITIAL_STATE__':'__SETUP_SERVER_STATE__';
+ const page=parsePage('<title>小红书</title><script>window.'+marker+'='+JSON.stringify(state)+'</script>',url);
+ expect(page).toMatchObject({title:'手机图文笔记',body:'手机分享页的正文',author:'测试作者',images:['https://sns-webpic-qc.xhscdn.com/mobile.jpg'],imageCount:1,status:'ready'});
+});
+it('rejects mobile state for a different note and ignores executable state expressions',()=>{
+ const wrong={noteData:{data:{noteData:{noteId:'other',desc:'另一篇正文',imageList:[{url:'https://example.org/other.jpg'}]}}}};
+ expect(parsePage('<script>window.__INITIAL_STATE__='+JSON.stringify(wrong)+'</script>',url).body).toBe('');
+ expect(parsePage('<script>window.__SETUP_SERVER_STATE__=evil()</script>',url).images||[]).toEqual([]);
+});
 it('does not replace a title with a hostname after an inaccessible page fetch',async()=>{
  const f=fixture([]);f.get().body='';f.get().title='www.xiaohongshu.com';
  await processOne(f.store,f.ai,async()=>({url,title:'www.xiaohongshu.com',body:'',cover:'',author:'',publishedAt:'',status:'needs_input',coverage:'link_only',provenance:'web',message:'读取受限'}));
