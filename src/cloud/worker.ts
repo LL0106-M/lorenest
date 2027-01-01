@@ -1,6 +1,6 @@
 import {CloudStore} from './store.js';
 import {importLink} from '../import/service.js';
-import {createAiService,type AiService} from '../ai/service.js';
+import {AiError,createAiService,type AiService} from '../ai/service.js';
 import {loadImages,imageRefs} from '../import/images.js';
 import {createHash} from 'node:crypto';
 export async function processOne(store:CloudStore,ai:AiService=createAiService(),readLink=importLink,readPictures=loadImages){
@@ -36,5 +36,5 @@ export async function processOne(store:CloudStore,ai:AiService=createAiService()
   const result=await store.withAi(()=>ai.analyze({id:item.id,title:item.title,body:item.body,demo:item.demo}));
   const partial=item.imageReadStatus==='partial'||(item.imageCount||0)>(item.images?.length||0);
   await finish(partial?'needs_input':'done',partial?'已整理读取到的内容；部分图片未识别，请补充。':item.images?.length?'正文、图片识别、摘要和标签已保存':'摘要、标签和原文已保存',{message:partial?'部分配图尚未识别，请补充原图':item.images?.length?'已保存正文与图片识别结果，请核对原图':'已保存正文与摘要',summary:result.summary,tags:result.tags,topic:item.topic==='未分类'?result.topic:item.topic,analysisModel:result.model,analysisStatus:'ready'});
- }catch{await finish(job.attempts<3?'retry':'failed','整理暂未完成；已保存资料保留，可稍后重试',{analysisStatus:job.attempts<3?'retry':'failed'}).catch(()=>{});}
+ }catch(error){await finish(job.attempts<3?'retry':'failed',error instanceof AiError?error.message+' 已保存资料保留。':'整理暂未完成；已保存资料保留，可稍后重试',{analysisStatus:job.attempts<3?'retry':'failed'}).catch(()=>{});}
 }

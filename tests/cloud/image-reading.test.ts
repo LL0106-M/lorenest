@@ -2,7 +2,7 @@ import {it,expect,vi} from 'vitest';
 import {parsePage} from '../../src/import/service.js';
 import {createItem} from '../../web/model.js';
 import {imageRefs,loadImages} from '../../src/import/images.js';
-import {createAiService} from '../../src/ai/service.js';
+import {AiError,createAiService} from '../../src/ai/service.js';
 import {processOne} from '../../src/cloud/worker.js';
 import {attachImages} from '../../src/cloud/image-attachment.js';
 import {prepareCapture} from '../../src/cloud/input.js';
@@ -56,6 +56,14 @@ it('marks incomplete image coverage and preserves the acquired text',async()=>{
 });
 it('does not overwrite the shared title or original URL with a generic landing page',async()=>{
  const f=fixture([]);f.get().body='';f.get().title='用户提供的标题';await processOne(f.store,f.ai,async()=>({url:'https://www.xiaohongshu.com/',title:'小红书',body:'',cover:'',author:'',publishedAt:'',status:'needs_input',coverage:'link_only',provenance:'web',message:'页面受限'}));expect(f.get().title).toBe('用户提供的标题');expect(f.get().url).toBe(url);expect(f.commands.at(-1).p.message).toBe('页面受限');
+});
+it('reports curated AI errors while keeping unknown exception details private',async()=>{
+ for(const error of [new AiError('模型服务请求失败，请检查模型名称、授权和服务状态。',502),new Error('private upstream detail')]){
+  const f=fixture();f.ai.readImages.mockRejectedValue(error);await processOne(f.store,f.ai);
+  const message=f.commands.at(-1).p.message;
+  expect(message).toContain(error instanceof AiError?error.message:'整理暂未完成');
+  expect(message).not.toContain('private upstream detail');expect(f.get().body).toBe('原文');
+ }
 });
 it.each(['initial','setup'])('reads mobile %s state from the matching note without desktop selectors',kind=>{
  const note={noteId:'abc123',title:'手机图文笔记',desc:'手机分享页的正文',user:{nickName:'测试作者'},imageList:[{url:'https://sns-webpic-qc.xhscdn.com/mobile.jpg'}]};
