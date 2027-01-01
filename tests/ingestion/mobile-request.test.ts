@@ -8,7 +8,7 @@ it('requests mobile share content for XHS hosts while keeping other targets unch
  server.listen(0,'127.0.0.1');await once(server,'listening');
  const port=(server.address() as {port:number}).port;
  try{
-  for(const host of ['www.xiaohongshu.com','xhslink.com']){
+  for(const host of ['www.xiaohongshu.com','xhslink.com','www.rednote.com']){
    const response=await nodeTransport(new URL(`http://${host}:${port}/shared`),{address:'127.0.0.1',family:4,maxBytes:1000,signal:AbortSignal.timeout(3000)});
    expect(response.body,host).toBe('mobile-note');
   }

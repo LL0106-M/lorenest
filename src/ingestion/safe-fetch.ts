@@ -32,7 +32,7 @@ export function nodeTransport(url: URL, options: ConnectionOptions): Promise<Wir
     const request = url.protocol === 'https:' ? https.request : http.request;
     // XHS public share pages use a different, server-rendered mobile document.
     // Request it directly without platform cookies; all address checks still apply.
-    const mobileShare = /(^|\.)(xiaohongshu\.com|xhslink\.com)$/.test(url.hostname);
+    const mobileShare = /(^|\.)(xiaohongshu\.com|xhslink\.com|rednote\.com)$/.test(url.hostname);
     const userAgent = mobileShare
       ? 'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36'
       : 'PersonalKnowledgeProbe/0.1';

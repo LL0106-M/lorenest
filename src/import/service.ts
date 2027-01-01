@@ -1,7 +1,18 @@
 import {createHash} from 'node:crypto';
 import {Readability} from '@mozilla/readability';
 import {JSDOM} from 'jsdom';
-const parseHTML=(html:string)=>new JSDOM(html).window;
+import {parse,serialize,type DefaultTreeAdapterMap} from 'parse5';
+// Imported styles are not article content. Strip them before JSDOM's CSS parser,
+// while preserving script text needed to read serialized public note data.
+const parseHTML=(html:string)=>{
+ const tree=parse(html);
+ function clean(node:DefaultTreeAdapterMap['node']){
+  if('attrs' in node)node.attrs=node.attrs.filter(a=>a.name!=='style');
+  if('childNodes' in node){node.childNodes=node.childNodes.filter(n=>!('tagName' in n&&n.tagName==='style'));node.childNodes.forEach(clean);}
+  if('content' in node)clean(node.content);
+ }
+ clean(tree);return new JSDOM(serialize(tree)).window;
+};
 import {XMLParser,XMLValidator} from 'fast-xml-parser';
 import {safeFetch,type FetchResult} from '../ingestion/safe-fetch.js';
 import {xhsPage} from './xiaohongshu.js';
@@ -33,7 +44,7 @@ export function parsePage(html:string,url:string):Imported{
  const gateBody=pageText.length<300&&/^(请完成验证码|请先登录|登录后查看|verify you are human|sign in to continue)/i.test(pageText);
  if(gateTitle||gateBody){item.message='页面需要登录、验证或已不可用，请提供正文';return item;}
  const source=new URL(url);
- if(source.hostname==='xiaohongshu.com'||source.hostname.endsWith('.xiaohongshu.com')){
+ if(/(^|\.)(xiaohongshu|rednote)\.com$/.test(source.hostname)){
   const note=xhsPage(document as unknown as Document,url);
   if(!note){item.title='';item.cover='';item.message='小红书未返回这篇笔记的可读内容。手机可在收集页粘贴原链接并补入相册原图或截图识别；电脑也可使用扩展。';return item;}
   item.title=note.title.trim().slice(0,200);item.body=note.body.trim().slice(0,100000);item.author=note.author.slice(0,200);
